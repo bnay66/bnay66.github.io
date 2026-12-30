@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Household Calendar</title>
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJCxuiQStPMrZYWNcGFArVjxoPIpBNqYPUGd0zAteaQ='; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2F6DwB0XYEDDPQU7XTyYSOO55ymEcSZu8/ZwIiv+8T4='; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <style id="paper">@page{size:11in 8.5in;margin:0}</style>
 <!-- Interface built on Google's Material Design 3: tokens from @material/web, icons from Material Symbols (Apache 2.0), Roboto font (SIL Open Font License 1.1). -->
 <style>
@@ -2162,8 +2162,688 @@ details > summary {
     transform: translateX(var(--ph, 816px)) rotate(90deg) !important;
   }
 }
+
+/* The page bar, To Do and Brain Dump. */
+
+/* The page bar: at the foot of the screen, or in the top bar when that is wide enough. */
+:root {
+  --nav: calc(64px + env(safe-area-inset-bottom));
+}
+body:has(#door:not([hidden])) {
+  --nav: env(safe-area-inset-bottom);
+}
+#nav {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--nav);
+  padding-bottom: env(safe-area-inset-bottom);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--md-sys-color-surface-container);
+}
+#nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: none;
+  font: var(--md-sys-typescale-label-medium);
+  letter-spacing: var(--md-sys-typescale-label-medium-tracking);
+  -webkit-tap-highlight-color: transparent;
+}
+#nav a:focus-visible {
+  outline-offset: -4px;
+}
+#nav svg {
+  box-sizing: content-box;
+  padding: 3px 18px;
+  border-radius: 16px;
+}
+#nav [aria-current] {
+  color: var(--md-sys-color-on-surface);
+}
+#nav [aria-current] svg {
+  background: var(--md-sys-color-secondary-container);
+}
+body.booting:not(.stuck) #nav,
+body:has(#door:not([hidden])) #nav,
+body.picking #nav {
+  display: none;
+}
+#main {
+  padding-bottom: calc(24px + var(--nav));
+}
+#snack {
+  bottom: calc(24px + var(--nav));
+}
+@media (min-width: 840px) {
+  #sheet {
+    height: calc(100dvh - var(--bar) - var(--nav));
+  }
+}
+@media (max-width: 839px) {
+  #main {
+    padding-bottom: calc(96px + var(--nav));
+  }
+  #print {
+    bottom: calc(16px + var(--nav));
+  }
+  #snack {
+    bottom: calc(88px + var(--nav));
+  }
+  .tasks #snack {
+    bottom: calc(12px + var(--nav));
+  }
+  .picking #snack {
+    bottom: calc(12px + var(--pick, 200px));
+  }
+}
+@media (min-width: 1240px) {
+  :root {
+    --nav: 0px;
+  }
+  #nav {
+    position: static;
+    height: auto;
+    padding: 0;
+    margin-right: 12px;
+    display: flex;
+    gap: 4px;
+    background: none;
+  }
+  #nav a {
+    flex-direction: row;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 20px;
+    font: var(--md-sys-typescale-label-large);
+  }
+  #nav svg {
+    display: none;
+  }
+  #nav [aria-current] {
+    background: var(--md-sys-color-secondary-container);
+  }
+  #bar h1 {
+    margin-right: 12px;
+  }
+}
+
+#icons {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* What the top bar holds on each page */
+body:not(.tasks) :is(#find-open, #more),
+.tasks :is(#today, #prev, #next, #range, #gear, #print) {
+  display: none;
+}
+
+@media (max-width: 359px) {
+  .tasks #bar button.ico:not(.page button):not(.chips button) {
+    width: 44px;
+  }
+}
+@media (max-width: 1023px) {
+  .tasks #bar .sp {
+    display: none;
+  }
+}
+
+/* ---- The two pages ---- */
+#todo {
+  --bg: var(--md-sys-color-surface);
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 8px calc(32px + var(--nav));
+}
+.picking #todo {
+  padding-bottom: calc(32px + var(--pick, 200px));
+}
+#todo-status {
+  margin: 0 8px 8px;
+  padding: 12px 16px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+#todo-back {
+  margin: -4px 8px 8px;
+}
+#todo-new {
+  display: flex;
+  gap: 8px;
+  padding: 0 4px 8px;
+}
+#todo-new input {
+  flex: 1;
+  border-radius: var(--md-sys-shape-corner-full);
+  padding: 0 20px;
+  background: var(--md-sys-color-surface-container-lowest);
+}
+#todo-new button {
+  min-height: 48px;
+}
+#find {
+  margin: 8px 4px 12px;
+}
+#filters {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 32px);
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+  margin: 0 -8px;
+  padding: 4px 32px 12px 12px;
+}
+#filters::-webkit-scrollbar {
+  display: none;
+}
+#filters button,
+.picks button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--md-sys-shape-corner-small);
+  color: var(--md-sys-color-on-surface);
+}
+:is(#filters, .picks) [aria-pressed="true"] {
+  background-color: var(--md-sys-color-secondary-container);
+  border-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+#todo-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#todo-list .none {
+  padding: 32px 16px;
+  text-align: center;
+}
+#todo-foot {
+  padding: 8px 0;
+}
+#group-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.grp {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-lowest);
+  overflow: hidden;
+}
+.band,
+.sub {
+  display: flex;
+  align-items: center;
+}
+.band {
+  background: var(--c);
+  color: #fff;
+}
+.sub {
+  background: var(--md-sys-color-surface-container-high);
+}
+.fold {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 4px 12px;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  text-align: left;
+}
+.sub .fold {
+  min-height: 44px;
+}
+.fold i {
+  flex: none;
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-left: 7px solid;
+  border-right: 0;
+  margin: 0 3px;
+  transition: transform 0.1s;
+}
+.fold[aria-expanded="true"] i {
+  transform: rotate(90deg);
+}
+.fold .nm {
+  overflow-wrap: anywhere;
+  font: var(--md-sys-typescale-title-medium);
+}
+.sub .fold .nm {
+  font: var(--md-sys-typescale-title-small);
+}
+.fold .n {
+  flex: none;
+  font: var(--md-sys-typescale-body-small);
+}
+.fold .late,
+.tk-tags .late {
+  flex: none;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+  font: var(--md-sys-typescale-label-medium);
+  line-height: 20px;
+}
+.band .late {
+  box-shadow: 0 0 0 1px #fff;
+}
+.band button.ico {
+  color: inherit;
+}
+:is(.band, .sub) button.ico {
+  width: 44px;
+  min-height: 44px;
+}
+:is(.band, .sub) button:focus-visible,
+.tk button:focus-visible {
+  outline-offset: -4px;
+}
+.band button:focus-visible {
+  outline-color: #fff;
+}
+
+/* A task */
+.picking .tk {
+  scroll-margin: calc(var(--bar) + 8px) 0 calc(var(--pick, 200px) + 12px);
+}
+#todo-foot .hint {
+  margin: 4px 12px;
+}
+#todo-foot .brief {
+  display: none;
+}
+@media (pointer: coarse) {
+  #todo-foot .long {
+    display: none;
+  }
+  #todo-foot .brief {
+    display: inline;
+  }
+}
+.tk {
+  display: flex;
+  align-items: flex-start;
+  padding-left: calc(var(--l) * 28px);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+:is(.tk, .tk-new, .sub) + .tk {
+  border-top: 1px solid var(--md-sys-color-surface-container);
+}
+.tk.urgent {
+  background: #fff2f0;
+}
+.tk.picked {
+  background: var(--md-sys-color-primary-container);
+}
+.tk.moving {
+  opacity: 0.6;
+}
+.tk-tick {
+  flex: none;
+  width: 44px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.tk-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 11px 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--md-sys-color-on-surface);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tk-name {
+  font: var(--md-sys-typescale-body-large);
+  overflow-wrap: anywhere;
+}
+.urgent .tk-name {
+  font-weight: 500;
+}
+.done .tk-name,
+#task-subs .done {
+  text-decoration: line-through;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.tk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  font: var(--md-sys-typescale-body-small);
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.tk-tags span {
+  overflow-wrap: anywhere;
+}
+.tk-tags .today {
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #ffcb45;
+  color: #181c20;
+  font: var(--md-sys-typescale-label-medium);
+  line-height: 20px;
+}
+.tk-tags .imp-U {
+  color: var(--md-sys-color-error);
+  font-weight: 700;
+}
+.tk-tags .imp-I {
+  color: #8a3b00;
+  font-weight: 500;
+}
+.tk-tags .wait {
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 500;
+}
+.tk button.ico {
+  width: 48px;
+  min-height: 48px;
+}
+.ico.flag[aria-pressed="true"] {
+  color: #b3400a;
+  background: none;
+}
+.tk .grab {
+  max-width: 44px;
+  cursor: grab;
+  touch-action: none;
+  color: var(--md-sys-color-on-primary-container);
+}
+.drop {
+  position: absolute;
+  right: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  z-index: 2;
+}
+.tk-new {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 6px 12px;
+  scroll-margin-bottom: calc(24px + var(--nav));
+}
+.tk-new input {
+  flex: 1;
+}
+
+/* Moving tasks */
+#pick {
+  position: fixed;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+  background: var(--md-sys-color-surface-container);
+  border-radius: 16px 16px 0 0;
+  box-shadow: var(--e2);
+}
+#pick .top,
+:is(#places, #cleared, #task) .top {
+  display: flex;
+  align-items: center;
+}
+#pick-count {
+  flex: 1;
+  font: var(--md-sys-typescale-title-small);
+}
+#pick-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#pick-steps button {
+  height: 60px;
+  padding: 0;
+  border-radius: var(--md-sys-shape-corner-medium);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+#pick-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+#pick-more button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 12px;
+}
+#pick-delete,
+#task-delete,
+#group-delete {
+  color: var(--md-sys-color-error);
+}
+
+/* The menu More looks like the print menu */
+.menu {
+  position: fixed;
+  z-index: 9;
+  min-width: 220px;
+  padding: 8px 0;
+  background: var(--md-sys-color-surface-container);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  box-shadow: var(--e2);
+}
+.menu button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  padding: 0 16px;
+  color: var(--md-sys-color-on-surface);
+}
+.menu button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---- Boxes ---- */
+dialog h3 {
+  margin: 20px 0 8px;
+  font: var(--md-sys-typescale-title-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+#task {
+  max-height: calc(100dvh - 48px);
+}
+#task .top {
+  position: sticky;
+  top: -24px;
+  z-index: 3;
+  gap: 4px;
+  margin: -24px -16px 0;
+  padding: 8px 0;
+  background: var(--bg);
+}
+#task .top h2,
+:is(#places, #cleared) .top h2 {
+  flex: 1;
+}
+#task-first {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#task-first .f {
+  flex: 1;
+  min-width: 0;
+}
+#task-first > * {
+  margin-top: 16px;
+}
+#task textarea {
+  min-height: 48px;
+  overflow: hidden;
+  resize: none;
+}
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.note1 {
+  display: flex;
+  align-items: center;
+}
+.note1 .f {
+  flex: 1;
+}
+.note1 .ico {
+  margin-top: 16px;
+}
+#task-sub-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#task-sub-new .f {
+  flex: 1;
+}
+#task-sub-new button {
+  margin-top: 16px;
+  min-height: 48px;
+}
+#group {
+  width: min(440px, 92vw);
+}
+#group-colours {
+  --o: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+#group-tools {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 8px -12px 0;
+}
+#places,
+#cleared {
+  width: min(440px, 92vw);
+  max-height: calc(100dvh - 48px);
+}
+#places-list button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--md-sys-shape-corner-small);
+  text-align: left;
+  color: var(--md-sys-color-on-surface);
+}
+#places-list .in {
+  padding-left: 36px;
+}
+#cleared .row {
+  min-height: 64px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+#cleared .row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 599px) {
+  #task {
+    --bg: var(--md-sys-color-surface);
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  #task .top {
+    top: -16px;
+    margin: -16px -12px 0;
+  }
+}
+@media print {
+  #nav,
+  #icons,
+  #pick,
+  .menu,
+  .tasks :is(#filters, #todo-new, #todo-foot, #find, #todo-status, #todo-back, .ico, .tk-new) {
+    display: none !important;
+  }
+  #main {
+    padding: 0;
+  }
+  .tasks #todo {
+    max-width: none;
+    padding: 48px;
+  }
+  .grp {
+    break-inside: avoid;
+  }
+}
 </style></head><body class="booting">
-<header id="bar"><h1>Household Calendar</h1><button id="today">This week</button><button class="ico" id="prev" aria-label="One week earlier" title="One week earlier"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M561-240 320-481l241-241 43 43-198 198 198 198-43 43Z"/></svg></button><button class="ico" id="next" aria-label="One week later" title="One week later"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M530-481 332-679l43-43 241 241-241 241-43-43 198-198Z"/></svg></button><span id="range"></span><span class="sp"></span><button class="ico" id="undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M259-200v-60h310q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l114 114-42 42-186-186 186-186 42 42-114 114h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H259Z"/></svg></button><button class="ico" id="redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M392-200q-95 0-163.5-64T160-422q0-94 68.5-158T392-644h294L572-758l42-42 186 186-186 186-42-42 114-114H391q-70 0-120.5 46.5T220-422q0 69 50.5 115.5T391-260h310v60H392Z"/></svg></button><button class="ico" id="gear" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="m388-80-20-126q-19-7-40-19t-37-25l-118 54-93-164 108-79q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521L80-600l93-164 118 54q16-13 37-25t40-18l20-127h184l20 126q19 7 40.5 18.5T669-710l118-54 93 164-108 77q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l108 78-93 164-118-54q-16 13-36.5 25.5T592-206L572-80H388Zm48-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z"/></svg></button><button id="print" class="main" aria-label="Print"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M658-648v-132H302v132h-60v-192h476v192h-60Zm-518 60h680-680Zm599 95q12 0 21-9t9-21q0-12-9-21t-21-9q-12 0-21 9t-9 21q0 12 9 21t21 9Zm-81 313v-192H302v192h356Zm60 60H242v-176H80v-246q0-45.05 30.5-75.53Q141-648 186-648h588q45.05 0 75.53 30.47Q880-587.05 880-542v246H718v176Zm102-236v-186.21Q820-562 806.78-575q-13.23-13-32.78-13H186q-19.55 0-32.77 13.22Q140-561.55 140-542v186h102v-76h476v76h102Z"/></svg><span>Print</span></button></header>
+<svg id="icons" width="0" height="0" aria-hidden="true">
+<symbol id="i-arrow-back" viewBox="0 -960 960 960"><path d="m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z"/></symbol>
+<symbol id="i-arrow-downward" viewBox="0 -960 960 960"><path d="M450-800v526L202-522l-42 42 320 320 320-320-42-42-248 248v-526h-60Z"/></symbol>
+<symbol id="i-arrow-upward" viewBox="0 -960 960 960"><path d="M450-160v-526L202-438l-42-42 320-320 320 320-42 42-248-248v526h-60Z"/></symbol>
+<symbol id="i-calendar-month" viewBox="0 -960 960 960"><path d="M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-60h65v60h340v-60h65v60h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Zm300 230q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-188.5-11.5Q280-423 280-440t11.5-28.5Q303-480 320-480t28.5 11.5Q360-457 360-440t-11.5 28.5Q337-400 320-400t-28.5-11.5ZM640-400q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-188.5-11.5Q280-263 280-280t11.5-28.5Q303-320 320-320t28.5 11.5Q360-297 360-280t-11.5 28.5Q337-240 320-240t-28.5-11.5ZM640-240q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z"/></symbol>
+<symbol id="i-check-box" viewBox="0 -960 960 960"><path d="m419-321 289-289-43-43-246 246-119-119-43 43 162 162ZM180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Z"/></symbol>
+<symbol id="i-drag-handle" viewBox="0 -960 960 960"><path d="M160-390v-60h640v60H160Zm0-120v-60h640v60H160Z"/></symbol>
+<symbol id="i-flag" viewBox="0 -960 960 960"><path d="M200-120v-680h343l19 86h238v370H544l-18.93-85H260v309h-60Zm300-452Zm95 168h145v-250H511l-19-86H260v251h316l19 85Z"/></symbol>
+<symbol id="i-flag-fill" viewBox="0 -960 960 960"><path d="M200-120v-680h343l19 86h238v370H544l-19-85H260v309h-60Z"/></symbol>
+<symbol id="i-format-indent-decrease" viewBox="0 -960 960 960"><path d="M120-120v-60h720v60H120Zm320-165v-60h400v60H440Zm0-165v-60h400v60H440Zm0-165v-60h400v60H440ZM120-780v-60h720v60H120Zm141 437L120-483l141-136v276Z"/></symbol>
+<symbol id="i-format-indent-increase" viewBox="0 -960 960 960"><path d="M120-120v-60h720v60H120Zm320-165v-60h400v60H440Zm0-165v-60h400v60H440Zm0-165v-60h400v60H440ZM120-780v-60h720v60H120Zm0 437v-276l141 136-141 140Z"/></symbol>
+<symbol id="i-lightbulb" viewBox="0 -960 960 960"><path d="M422.5-103.5Q399-127 399-161h162q0 34-23.5 57.5T480-80q-34 0-57.5-23.5ZM318-223v-60h324v60H318Zm5-121q-66-43-104.5-107.5T180-597q0-122 89-211t211-89q122 0 211 89t89 211q0 81-38 145.5T637-344H323Zm22-60h271q48-32 76-83t28-110q0-99-70.5-169.5T480-837q-99 0-169.5 70.5T240-597q0 59 28 110t77 83Zm135 0Z"/></symbol>
+<symbol id="i-more-vert" viewBox="0 -960 960 960"><path d="M479.86-160Q460-160 446-174.14t-14-34Q432-228 446.14-242t34-14Q500-256 514-241.86t14 34Q528-188 513.86-174t-34 14Zm0-272Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm0-272Q460-704 446-718.14t-14-34Q432-772 446.14-786t34-14Q500-800 514-785.86t14 34Q528-732 513.86-718t-34 14Z"/></symbol>
+<symbol id="i-search" viewBox="0 -960 960 960"><path d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"/></symbol>
+<symbol id="i-add" viewBox="0 -960 960 960"><path d="M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z"/></symbol>
+<symbol id="i-close" viewBox="0 -960 960 960"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></symbol>
+</svg>
+<header id="bar"><h1 id="page-title">Household Calendar</h1>
+<nav id="nav" aria-label="Pages"><a href="./" data-page="cal"><svg aria-hidden="true"><use href="#i-calendar-month"/></svg><span>Calendar</span></a><a href="?page=todo" data-page="t"><svg aria-hidden="true"><use href="#i-check-box"/></svg><span>To Do</span></a><a href="?page=brain" data-page="b"><svg aria-hidden="true"><use href="#i-lightbulb"/></svg><span>Brain Dump</span></a></nav>
+<button id="today">This week</button><button class="ico" id="prev" aria-label="One week earlier" title="One week earlier"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M561-240 320-481l241-241 43 43-198 198 198 198-43 43Z"/></svg></button><button class="ico" id="next" aria-label="One week later" title="One week later"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M530-481 332-679l43-43 241 241-241 241-43-43 198-198Z"/></svg></button><span id="range"></span><span class="sp"></span><button class="ico" id="undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M259-200v-60h310q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l114 114-42 42-186-186 186-186 42 42-114 114h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H259Z"/></svg></button><button class="ico" id="redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M392-200q-95 0-163.5-64T160-422q0-94 68.5-158T392-644h294L572-758l42-42 186 186-186 186-42-42 114-114H391q-70 0-120.5 46.5T220-422q0 69 50.5 115.5T391-260h310v60H392Z"/></svg></button><button class="ico" id="find-open" aria-label="Search" title="Search" aria-expanded="false" aria-controls="find"><svg aria-hidden="true"><use href="#i-search"/></svg></button><button class="ico" id="more" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="false" aria-controls="more-menu"><svg aria-hidden="true"><use href="#i-more-vert"/></svg></button><button class="ico" id="gear" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="m388-80-20-126q-19-7-40-19t-37-25l-118 54-93-164 108-79q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521L80-600l93-164 118 54q16-13 37-25t40-18l20-127h184l20 126q19 7 40.5 18.5T669-710l118-54 93 164-108 77q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l108 78-93 164-118-54q-16 13-36.5 25.5T592-206L572-80H388Zm48-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z"/></svg></button><button id="print" class="main" aria-label="Print"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M658-648v-132H302v132h-60v-192h476v192h-60Zm-518 60h680-680Zm599 95q12 0 21-9t9-21q0-12-9-21t-21-9q-12 0-21 9t-9 21q0 12 9 21t21 9Zm-81 313v-192H302v192h356Zm60 60H242v-176H80v-246q0-45.05 30.5-75.53Q141-648 186-648h588q45.05 0 75.53 30.47Q880-587.05 880-542v246H718v176Zm102-236v-186.21Q820-562 806.78-575q-13.23-13-32.78-13H186q-19.55 0-32.77 13.22Q140-561.55 140-542v186h102v-76h476v76h102Z"/></svg><span>Print</span></button></header>
 <div id="wrap"><aside id="side"><details id="opt"><summary>Calendars and hidden events</summary><h2>Calendars</h2><div id="calendar-ticks"></div><h2>Hidden on these pages</h2><div id="hid"></div></details></aside>
 <main id="main"><div id="tabs" role="tablist" aria-label="View"><button role="tab" id="tab-e" aria-controls="agenda">Events</button><button role="tab" id="tab-p" aria-controls="pages">Page preview</button></div><p id="note"><span class="long">Select an event to change it, right-click it for its colour, X to remove it, or + to add one. Select a date to mark a day off school. </span><span class="brief">Tap an event to change it, or press and hold it for its colour. Tap a date to mark a day off school. </span>Changes affect only the printout.</p><div id="status"><span id="status-text" role="status"></span><button class="ico" id="refresh" aria-label="Get the latest from Google Calendar" title="Get the latest from Google Calendar"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-129h60v254H546v-60h168q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q83 0 152-47.5T728-393h62q-29 105-115 169t-195 64Z"/></svg></button><button id="take-back" class="txt" hidden>Take them back</button><button id="change" class="txt">Settings</button></div><div id="wait" role="status"><span class="spin" id="spin" aria-hidden="true"></span><p id="wait-text">Loading your calendars…</p><button id="again" class="main" hidden>Try again</button><form id="door" hidden><label class="f"><span>Personal link</span><input type="text" id="paste" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="main">Open</button></form></div><div id="agenda" role="tabpanel" aria-labelledby="tab-e"></div><div id="pages"></div></main><aside id="sheet" role="region" aria-labelledby="settings-title" hidden><header><h2 id="settings-title" tabindex="-1">Settings</h2><button class="ico" id="shut" aria-label="Close settings" title="Close settings"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button></header>
 <h3 class="group">The page</h3>
@@ -2182,7 +2862,30 @@ details > summary {
 <h3 class="group">Saving and sharing</h3>
 <section><h4>Saved printout changes</h4><p class="hint" id="changes-count"></p><button id="reset">Clear all changes and notes</button></section>
 <section><h4>Personal links</h4><p class="hint" id="mine"></p><div id="owned" hidden><p class="hint">Make a separate link for each person or device, so you can cancel one without changing the rest. Anyone who has a link can see the calendar.</p><div id="links"></div><button id="others" class="txt" hidden>Cancel all other links</button><form id="addlink"><label class="f"><span>Name for a new link</span><input type="text" id="link-name" maxlength="40" autocomplete="off"></label><button>Make link</button><label class="chk"><input type="checkbox" id="link-owner"><span>Can also make and cancel links</span></label></form></div><button id="leave">Forget the link on this device</button></section>
-<section><h4>Copies and defaults</h4><p class="hint">The page keeps a copy of its settings from before the first change of a day, for the last three days with changes, and from before a reset.</p><button id="opencopies">Restore an earlier copy</button><p class="hint" id="reset-about">Puts the page back to how it first opened, including filters, names, colours, school days off and printout changes. Google Calendar and the personal links are not affected.</p><button id="allreset">Return all settings to defaults</button><p class="hint" id="version-number">Version 1.14</p></section></aside></div>
+<section><h4>Copies and defaults</h4><p class="hint">The page keeps a copy of its settings from before the first change of a day, for the last three days with changes, and from before a reset.</p><button id="opencopies">Restore an earlier copy</button><p class="hint" id="reset-about">Puts the page back to how it first opened, including filters, names, colours, school days off and printout changes. Google Calendar, tasks and the personal links are not affected.</p><button id="allreset">Return all settings to defaults</button><p class="hint">Tasks on To Do and Brain Dump are kept apart from the settings.</p><button id="alltasks">Delete all tasks and groups</button><p class="hint" id="version-number">Version 1.15</p></section></aside></div>
+<main id="todo" hidden>
+<div id="more-menu" class="menu" role="menu" aria-label="More" hidden></div>
+<p id="todo-status" role="status"></p><button id="todo-back" class="txt" hidden>Take them back</button>
+<form id="todo-new" hidden><input type="text" id="todo-text" maxlength="500" autocomplete="off" enterkeyhint="done" aria-label="New thought" placeholder="What is on your mind?"><button class="main">Add</button></form>
+<label class="f" id="find" hidden><span>Find</span><input type="text" id="find-text" autocomplete="off" enterkeyhint="search"></label>
+<div id="filters" role="group" aria-label="Show"></div>
+<div id="todo-list"></div>
+<div id="todo-foot"><button type="button" class="txt" id="group-add"><svg aria-hidden="true"><use href="#i-add"/></svg>Add group</button><p class="hint"><span class="long">Select a task to open it. Right-click it to move it.</span><span class="brief">Tap a task to open it. Press and hold it to move it.</span></p></div>
+</main>
+<div id="pick" role="region" aria-label="Move tasks" hidden><div class="top"><p id="pick-count" role="status"></p><button type="button" class="txt" id="pick-done">Finish</button></div><div id="pick-steps"><button type="button" id="pick-up"><svg aria-hidden="true"><use href="#i-arrow-upward"/></svg>Up</button><button type="button" id="pick-down"><svg aria-hidden="true"><use href="#i-arrow-downward"/></svg>Down</button><button type="button" id="pick-out"><svg aria-hidden="true"><use href="#i-format-indent-decrease"/></svg>Outdent</button><button type="button" id="pick-in"><svg aria-hidden="true"><use href="#i-format-indent-increase"/></svg>Indent</button></div><div id="pick-more"><button type="button" id="pick-place">Move to a group</button><button type="button" id="pick-page"></button><button type="button" id="pick-delete">Delete</button></div></div>
+<dialog id="task" aria-labelledby="task-heading"><form method="dialog"><div class="top"><button type="submit" class="ico" id="task-back" aria-label="Back to the list" title="Back to the list"><svg aria-hidden="true"><use href="#i-arrow-back"/></svg></button><h2 id="task-heading">Task</h2><button type="button" class="txt" id="task-delete">Delete</button></div>
+<div id="task-first"><input type="checkbox" id="task-done" aria-label="Done"><label class="f"><span>Task</span><textarea id="task-text" rows="1" maxlength="1000" enterkeyhint="done"></textarea></label><button type="button" class="ico flag" id="task-flag" aria-label="Flag" title="Flag" aria-pressed="false"></button></div>
+<p id="task-under" class="hint"></p>
+<div class="two" id="task-place"><label class="f"><span>Group</span><select id="task-group"></select></label><label class="f" id="task-sub-row"><span>Sub-group (optional)</span><select id="task-sub"></select></label></div>
+<h3 id="task-imp-h">Importance</h3><div class="picks" id="task-imp" role="group" aria-labelledby="task-imp-h"></div>
+<h3 id="task-due-h">Due</h3><div class="picks" id="task-due-picks" role="group" aria-labelledby="task-due-h"></div><label class="f"><span>Due date</span><input type="date" id="task-due" min="2000-01-01" max="2099-12-31"></label>
+<h3 id="task-wait-h">Waiting on</h3><div class="picks" id="task-wait-picks" role="group" aria-labelledby="task-wait-h"></div><label class="f"><span>Someone else</span><input type="text" id="task-wait" maxlength="100" autocomplete="off" enterkeyhint="done"></label>
+<h3>Notes</h3><div id="task-notes"></div><label class="f"><span>New note</span><textarea id="task-note" rows="2" maxlength="2000"></textarea></label><button type="button" class="txt" id="task-note-add">Add note</button>
+<div id="task-subs-part"><h3>Sub-tasks</h3><div id="task-subs"></div><div id="task-sub-new"><label class="f"><span>New sub-task</span><input type="text" id="task-sub-text" maxlength="500" autocomplete="off" enterkeyhint="done"></label><button type="button" id="task-sub-add">Add</button></div></div>
+<div class="acts"><button type="button" class="txt" id="task-move">Move or indent</button><span class="end"><button type="submit" class="main">Close</button></span></div></form></dialog>
+<dialog id="group" aria-labelledby="group-heading"><form method="dialog"><h2 id="group-heading"></h2><label class="f"><span>Name</span><input type="text" id="group-name" required maxlength="100" autocomplete="off" enterkeyhint="done"></label><div id="group-colours" role="group" aria-label="Colour"></div><div id="group-tools"><button type="button" class="txt" id="group-up">Move up</button><button type="button" class="txt" id="group-down">Move down</button><button type="button" class="txt" id="group-sub">Add sub-group</button><button type="button" class="txt" id="group-delete">Delete</button></div><div class="acts"><span class="end"><button type="button" class="txt" id="group-cancel">Cancel</button><button type="submit" class="main">Save</button></span></div></form></dialog>
+<dialog id="places" aria-labelledby="places-heading"><div class="top"><h2 id="places-heading">Move to</h2><button type="button" class="ico" id="places-close" aria-label="Close"></button></div><div id="places-list"></div></dialog>
+<dialog id="cleared" aria-labelledby="cleared-heading"><div class="top"><h2 id="cleared-heading">Cleared tasks</h2><button type="button" class="ico" id="cleared-close" aria-label="Close the list"></button></div><p id="cleared-about"></p><div id="cleared-rows"></div></dialog>
 <div id="snack" role="status" hidden><span></span><button class="txt">Undo</button></div>
 <dialog id="dlg" aria-labelledby="event-heading"><form method="dialog"><h2 id="event-heading"></h2><p id="event-about"></p>
 <label class="f"><span>Name on the printout</span><input type="text" id="event-title" required maxlength="500" autocomplete="off" enterkeyhint="done"></label><label class="chk" id="event-all-row"><input type="checkbox" id="event-all"><span id="event-all-text"></span></label><div class="two"><label class="f"><span id="event-date-label">Date</span><input type="date" min="2000-01-01" max="2099-12-31" id="event-date" required></label><label class="chk" id="event-day-row"><input type="checkbox" id="event-day"><span>All day</span></label></div><div class="two" id="timerow"><label class="f"><span>Start</span><input type="time" id="event-start"></label><label class="f"><span>End</span><input type="time" id="event-end"></label></div><label class="f"><span>Location</span><input type="text" id="event-place" maxlength="500" autocomplete="off"></label><label class="f" id="event-person-row"><span>Person</span><select id="event-person"></select></label><label class="f" id="event-calendar-row"><span>Calendar</span><select id="event-calendar"></select></label><button type="button" id="orig" class="txt">Undo my changes to this event</button>
@@ -2393,9 +3096,10 @@ const API =
     'https://script.google.com/macros/s/AKfycbzZlcvIVn3eL3MdP69P516DPniS5VNHXgMO6WzMQ2BRmrlE5G5ieLwP8EqRNERzG7pz/exec',
   LINK = 'household-calendar-link',
   KEYS = /(?:^|#)([A-Za-z0-9_-]{43})$/;
-/* What the script understands. Before version 10 it did not say. */
+/* What the script understands. Before version 10 it did not say. opened is true once a personal link has worked. */
 let link = '',
-  scriptVersion = 0;
+  scriptVersion = 0,
+  opened = false;
 /* No Google sign-in is sent, so it does not matter which Google accounts this browser uses. The link goes in the body, never in an address. */
 const server = async (name, ...a) => {
   const body = JSON.stringify({ k: link, f: name, a });
@@ -2413,7 +3117,7 @@ const server = async (name, ...a) => {
   } catch (e) {
     throw new Error('Check the internet connection and try again.');
   }
-  if (x.error === 'denied' && CALS.length) lockUp();
+  if (x.error === 'denied' && opened) lockUp();
   if (x.error)
     throw Object.assign(new Error('Google did not answer properly. Try again in a minute.'), { code: x.error });
   return x.data;
@@ -3450,6 +4154,8 @@ function combined(suns, data) {
 /* Draws everything again after a change, and the line above the page. */
 
 function draw(tag) {
+  /* Nothing can be measured while the calendar is hidden. It is drawn when it is opened again. */
+  if (pageNow !== 'cal') return save(tag);
   wanted = new Set();
   findOff();
   const box = document.activeElement && document.activeElement.closest('#pages,#agenda'),
@@ -5127,7 +5833,7 @@ $('bar').addEventListener(
   'wheel',
   e => {
     const d = e.deltaY || e.deltaX;
-    if (!d || e.ctrlKey) return;
+    if (!d || e.ctrlKey || pageNow !== 'cal') return;
     e.preventDefault();
     if (e.timeStamp - wheelAt < 180) return;
     wheelAt = e.timeStamp;
@@ -5326,18 +6032,21 @@ $('full-go').onclick = () => {
   printPages(only, true);
 };
 $('change').onclick = () => sheet(true, $('change'));
-$('undo').onclick = undo;
-$('redo').onclick = redo;
+/* Each page has its own steps to undo. */
+const goBack = () => (pageNow === 'cal' ? undo() : undoTasks()),
+  goOn = () => (pageNow === 'cal' ? redo() : redoTasks());
+$('undo').onclick = goBack;
+$('redo').onclick = goOn;
 addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || boxOpen() || (/^(text|time|date)$/.test(e.target.type || '') && e.target.value))
     return;
   const k = e.key.toLowerCase();
   if (k === 'z') {
     e.preventDefault();
-    e.shiftKey ? redo() : undo();
+    e.shiftKey ? goOn() : goBack();
   } else if (k === 'y') {
     e.preventDefault();
-    redo();
+    goOn();
   }
 });
 const mq = matchMedia('(max-width:839px)'),
@@ -5373,9 +6082,17 @@ sizeUp();
 
 /* Opening the page with a personal link. */
 
-/* Gets the calendars and settings, then the events. */
+/* The page on show: 'cal' for the calendar, 't' for To Do or 'b' for Brain Dump. */
+let pageNow = 'cal';
+
+/* Gets what the page on show needs: the calendars and settings, and then the events, or the tasks. */
 async function boot() {
-  $('wait-text').textContent = 'Loading your calendars…';
+  const cal = pageNow === 'cal';
+  document.body.classList.add('booting');
+  document.body.classList.remove('tasks', 'stuck');
+  $('wrap').hidden = $('wait').hidden = false;
+  $('todo').hidden = true;
+  $('wait-text').textContent = cal ? 'Loading your calendars…' : 'Loading your tasks…';
   $('again').hidden = true;
   $('spin').hidden = false;
   try {
@@ -5394,28 +6111,31 @@ async function boot() {
   if (!link) return door('This page needs a personal link. Open the link you were given, or paste it here.');
   try {
     let r;
+    const ask = () => (cal ? server('getStart') : loadTasks());
     try {
-      r = await server('getStart');
+      r = await ask();
     } catch (e) {
       if (e.code !== 'denied' || !given || !kept || link === kept) throw e;
       link = kept;
-      r = await server('getStart');
+      r = await ask();
     }
+    opened = true;
     const swap = given === link && kept && kept !== link;
-    if ((swap || keep.set(link)) && location.hash) history.replaceState(null, '', location.pathname);
-    who = r.me || who;
-    damaged = !!r.damaged;
-    CALS = r.calendars;
-    zone = r.zone;
-    scriptVersion = r.version || 0;
-    if (!CALS.length) throw new Error('This account has no calendars.');
-    S = settings(r.state);
-    base = copy(S);
-    last = JSON.stringify(S);
-    document.body.classList.remove('booting');
-    $('wait').hidden = true;
-    side();
-    draw();
+    if ((swap || keep.set(link)) && location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (cal) {
+      who = r.me || who;
+      damaged = !!r.damaged;
+      CALS = r.calendars;
+      zone = r.zone;
+      scriptVersion = r.version || 0;
+      if (!CALS.length) throw new Error('This account has no calendars.');
+      S = settings(r.state);
+      base = copy(S);
+      last = JSON.stringify(S);
+    }
+    showPage();
+    /* The browser's Back button may have been used meanwhile. */
+    if (pageAsked() !== pageNow) goTo(pageAsked(), true);
     if (swap)
       sure(
         'Switch to this link?',
@@ -5435,9 +6155,14 @@ async function boot() {
         'That personal link does not work. It may have been cancelled. Ask for a new one, or paste another here.',
       );
     }
-    $('wait-text').textContent = 'Your calendars did not load. ' + ((e && e.message) || '');
+    /* A script older than version 11 has no tasks. */
+    $('wait-text').textContent =
+      !cal && e.code === 'bad'
+        ? PAGES[pageNow] + ' is not available right now. The calendar still works.'
+        : 'Your ' + (cal ? 'calendars' : 'tasks') + ' did not load. ' + ((e && e.message) || '');
     $('again').hidden = false;
     $('spin').hidden = true;
+    document.body.classList.add('stuck');
   }
 }
 $('again').onclick = boot;
@@ -5462,7 +6187,7 @@ addEventListener('hashchange', () => {
 });
 /* Clears the calendar off the screen, when this device's link is cancelled or removed. */
 function lockUp(always) {
-  saveFailed = false;
+  saveFailed = tasksFailed = false;
   if (always === true || keep.get() === link) keep.set('');
   location.replace(location.pathname);
 }
@@ -5602,7 +6327,10 @@ const copyTime = (t, dayOnly) =>
     })
     .replace(/\ba\.m\./, 'AM')
     .replace(/\bp\.m\./, 'PM');
-async function showCopies() {
+/* Settings and tasks each have their own copies. Without `of`, it is the settings. */
+let copiesOf;
+async function showCopies(of) {
+  copiesOf = of;
   const B = $('copy-rows'),
     say = t => ($('copies-about').textContent = t);
   B.textContent = '';
@@ -5610,22 +6338,28 @@ async function showCopies() {
   $('copies').showModal();
   let L;
   try {
-    L = await server('listCopies');
+    L = await server('listCopies', ...(of ? [of] : []));
+    /* A script older than version 11 answers with the copies of the settings. */
+    if (of && L.some(x => !('tasks' in x))) throw new Error('old script');
   } catch (e) {
     return say('The copies did not load. Close this and try again.');
   }
   say(
     L.length
-      ? 'Each copy holds all settings, school days off, notes and printout changes, as they were then.'
+      ? of
+        ? 'Each copy holds everything on To Do and Brain Dump, as it was then.'
+        : 'Each copy holds all settings, school days off, notes and printout changes, as they were then.'
       : 'There are no copies yet. The first one is made at the next change.',
   );
   const count = (n, one, more) => (n ? [n + ' ' + (n === 1 ? one : more)] : []),
     holds = x =>
       [
+        ...count(x.tasks, 'task', 'tasks'),
+        ...count(x.groups, 'group', 'groups'),
         ...count(x.changes, 'printout change', 'printout changes'),
         ...count(x.names, 'renamed event', 'renamed events'),
         ...count(x.closed, 'school day or break', 'school days and breaks'),
-      ].join(', ') || 'no names, school days or printout changes';
+      ].join(', ') || (of ? 'no tasks' : 'no names, school days or printout changes');
   L.forEach(x => {
     const r = el('div', 'row'),
       name = (x.kind === 'day' ? 'Start of ' : 'Just before a reset or restore, ') + copyTime(x.made, x.kind === 'day'),
@@ -5643,7 +6377,7 @@ async function showCopies() {
           name +
           '" comes back for everyone who uses this page. What is there now is kept as a copy, so you can change your mind.',
         'Restore',
-        () => restore(x.id),
+        () => (of ? restoreTasks(x.id) : restore(x.id)),
       );
     r.append(t, b);
     B.append(r);
@@ -5682,16 +6416,42 @@ async function restore(id) {
   draw();
   snack('The earlier copy is back', 'OK', () => {});
 }
-$('opencopies').onclick = showCopies;
+$('opencopies').onclick = () => showCopies();
 $('copies-close').innerHTML = $('shut').innerHTML;
 $('copies-close').onclick = () => $('copies').close();
-$('copies').addEventListener('close', () => $('opencopies').focus());
+$('copies').addEventListener('close', () => $(copiesOf ? 'more' : 'opencopies').focus());
+async function restoreTasks(id) {
+  $('copies').close();
+  while (tasksSaving) await new Promise(r => setTimeout(r, 100));
+  /* A change still waiting goes first, so that the copy of today's tasks holds it. */
+  if (!tasksDamaged && !tasksRefused && tasksDiff(tasksBase, tasks)) await syncTasks();
+  clearTimeout(tasksTimer);
+  tasksSaving = true;
+  tasksTurn++;
+  let state, e;
+  try {
+    state = await server('restoreCopy', id, 'tasks');
+    if (!state.items) throw new Error('not tasks');
+  } catch (x) {
+    e = x;
+  }
+  tasksSaving = false;
+  tasksTurn++;
+  if (e)
+    return snack(
+      e.code === 'nocopy' ? 'That copy is no longer there' : 'Could not restore. Nothing was changed.',
+      'OK',
+      () => {},
+    );
+  freshStart(state.items);
+  snack('The earlier copy is back', 'OK', () => {});
+}
 
 /* Keeping the page up to date, and the start. */
 
 /* Fetches everything again. The old events stay on the page until the new ones arrive. */
 async function refresh() {
-  if (loading || document.body.classList.contains('booting')) return;
+  if (loading || pageNow !== 'cal' || document.body.classList.contains('booting')) return;
   loading++;
   status();
   const asked = turn;
@@ -5723,7 +6483,14 @@ $('refresh').onclick = refresh;
 /* A page left open on the current week moves on when a new week begins. */
 function newWeek() {
   const now = thisWeek();
-  if (document.hidden || +now === +wk || busyHands() || document.body.classList.contains('booting')) return;
+  if (
+    document.hidden ||
+    pageNow !== 'cal' ||
+    +now === +wk ||
+    busyHands() ||
+    document.body.classList.contains('booting')
+  )
+    return;
   const follow = +start === +wk;
   wk = now;
   if (!follow) return;
@@ -5742,5 +6509,1688 @@ document.addEventListener('visibilitychange', () => {
 const fonts = document.fonts
   ? Promise.all([document.fonts.load('400 16px Roboto'), document.fonts.load('700 16px Roboto')]).catch(() => {})
   : Promise.resolve();
-fonts.then(boot);
+fonts.then(() => {
+  pageNow = pageAsked();
+  boot();
+});
+
+/* The tasks of To Do and Brain Dump: what they are, saving, and undo. Nothing here draws. */
+
+/* One map holds groups, sub-groups and tasks by id, as Code.gs describes above MAX_TASKS_. A task under another one is wherever that one is. */
+let tasks = {},
+  tasksBase = {},
+  tasksReady = false,
+  tasksDamaged = false,
+  tasksRefused = false,
+  tasksFailed = false,
+  tasksSaving = false,
+  tasksTurn = 0,
+  tasksTimer,
+  tasksAt = 0,
+  tasksPast = [],
+  tasksFuture = [];
+const DEEPEST = 2,
+  IMPORTANCE = { U: 'Urgent', I: 'Important', S: 'Standard', L: 'Low' },
+  PAGES = { t: 'To Do', b: 'Brain Dump' },
+  UNSORTED = 'Not sorted',
+  /* White words on any of these are easy to read. */
+  BANDS = {
+    '#0b6b5d': 'Teal',
+    '#7b2f9e': 'Purple',
+    '#2c5a99': 'Blue',
+    '#2e6b2e': 'Green',
+    '#8a4b12': 'Brown',
+    '#a3283a': 'Red',
+    '#9c2a6b': 'Pink',
+    '#42474e': 'Grey',
+  };
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), x => (x % 36).toString(36)).join('');
+
+/* What changed between two maps, small enough to send. A part that is gone is null. */
+function tasksDiff(a, b) {
+  const d = {};
+  new Set([...Object.keys(a), ...Object.keys(b)]).forEach(id => {
+    if (!b[id]) return (d[id] = null);
+    if (!a[id]) return (d[id] = b[id]);
+    const p = {};
+    new Set([...Object.keys(a[id]), ...Object.keys(b[id])]).forEach(k => {
+      const x = a[id][k],
+        y = b[id][k];
+      if (flat(x) === flat(y)) return;
+      if (k !== 'notes') return (p[k] = y ?? null);
+      p.notes = {};
+      new Set([...Object.keys(x || {}), ...Object.keys(y || {})]).forEach(n => {
+        if (flat((x || {})[n]) !== flat((y || {})[n])) p.notes[n] = (y || {})[n] || null;
+      });
+    });
+    if (Object.keys(p).length) d[id] = p;
+  });
+  return Object.keys(d).length ? d : null;
+}
+/* The same rules as applyTasks_ in Code.gs. */
+function tasksApply(items, d) {
+  const out = copy(items);
+  for (const id in d) {
+    const x = d[id];
+    if (!x) delete out[id];
+    else if (out[id] || x.k) {
+      const y = (out[id] = out[id] || {});
+      for (const k in x)
+        if (k === 'notes') {
+          y.notes = { ...y.notes, ...x.notes };
+          for (const n in y.notes) if (!y.notes[n]) delete y.notes[n];
+          if (!Object.keys(y.notes).length) delete y.notes;
+        } else if (x[k] === null) delete y[k];
+        else y[k] = x[k];
+    }
+  }
+  return copy(out);
+}
+
+/* ---- Saving ---- */
+function takeTasks(items, since) {
+  const mine = tasksApply(items, since && tasksDiff(since, tasks));
+  tasksBase = copy(items);
+  const news = flat(mine) !== flat(tasks);
+  tasks = mine;
+  return news;
+}
+const storeTasks = () => {
+  clearTimeout(tasksTimer);
+  tasksTimer = setTimeout(syncTasks, 500);
+};
+async function syncTasks() {
+  if (tasksSaving || tasksDamaged || !tasksReady) return;
+  const d = tasksDiff(tasksBase, tasks);
+  tasksRefused = false;
+  if (!d) {
+    tasksFailed = false;
+    return tasksStatus();
+  }
+  tasksSaving = true;
+  tasksTurn++;
+  const sent = copy(tasks);
+  try {
+    const r = await server('saveTasks', { items: d });
+    tasksFailed = false;
+    tasksAt = Date.now();
+    if (takeTasks(r.items, sent)) drawTasks();
+  } catch (e) {
+    tasksFailed = true;
+    clearTimeout(tasksTimer);
+    if (e.code === 'damaged') tasksDamaged = true;
+    else if (['bad', 'full'].includes(e.code)) tasksRefused = true;
+    else tasksTimer = setTimeout(syncTasks, 15000);
+  }
+  tasksSaving = false;
+  tasksTurn++;
+  tasksStatus();
+  if (!tasksFailed && tasksDiff(tasksBase, tasks)) syncTasks();
+}
+/* Gets the tasks. An answer older than the last save is not used. */
+async function loadTasks() {
+  const asked = tasksTurn,
+    r = await server('getTasks');
+  who = r.me || who;
+  scriptVersion = r.version || 0;
+  tasksAt = Date.now();
+  if (asked !== tasksTurn || tasksSaving) return;
+  tasksDamaged = !!r.damaged;
+  if (!tasksDamaged) takeTasks(r.items, copy(tasksBase));
+  tasksReady = true;
+}
+/* Gives up what the script will not take, and everything since the last save. */
+function takeTasksBack() {
+  clearTimeout(tasksTimer);
+  tasks = copy(tasksBase);
+  tasksPast = [];
+  tasksFuture = [];
+  tasksFailed = tasksRefused = false;
+  drawTasks();
+  snack('The changes that could not be saved are gone', 'OK', () => {});
+}
+/* The page may be closed without another word once it is hidden. */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  keepDetails();
+  const d = tasksReady && !tasksDamaged && !tasksRefused && tasksDiff(tasksBase, tasks);
+  if (!d) return;
+  clearTimeout(tasksTimer);
+  leaving = true;
+  /* A save under way may not hold the newest change, and there may be no time for the next one. Saving something twice does no harm. */
+  if (tasksSaving) server('saveTasks', { items: d }).catch(() => {});
+  else syncTasks();
+  leaving = false;
+});
+addEventListener('beforeunload', e => {
+  if (tasksFailed && !tasksDamaged && tasksDiff(tasksBase, tasks)) e.preventDefault();
+});
+
+/* ---- Undo. Each step remembers only what it changed, so it never undoes what someone else did. ---- */
+/* Makes one change. Gives false when nothing really changed. */
+function change(work, msg) {
+  const before = copy(tasks);
+  work();
+  const on = tasksDiff(before, tasks);
+  if (!on) return false;
+  tasksPast.push({ on, back: tasksDiff(tasks, before), p: pageNow });
+  if (tasksPast.length > 100) tasksPast.shift();
+  tasksFuture = [];
+  storeTasks();
+  drawTasks();
+  if (msg) snack(msg, 'Undo', undoTasks);
+  else $('snack').hidden = true;
+  return true;
+}
+function stepTasks(from, to, way, msg, label, back) {
+  const x = from.pop();
+  if (!x) return;
+  to.push(x);
+  tasks = tasksApply(tasks, x[way]);
+  storeTasks();
+  drawTasks();
+  /* A step made on the other page can't be seen from here. */
+  snack(msg + (x.p === pageNow ? '' : ' on ' + PAGES[x.p]), label, back);
+}
+const undoTasks = () => stepTasks(tasksPast, tasksFuture, 'back', 'Change undone', 'Redo', () => redoTasks()),
+  redoTasks = () => stepTasks(tasksFuture, tasksPast, 'on', 'Change redone', 'Undo', () => undoTasks());
+
+/* ---- What is where ---- */
+const byOrder = (a, b) => (a[1].o || 0) - (b[1].o || 0) || (a[0] < b[0] ? -1 : 1);
+/* While the page is drawn nothing changes, so what is under what is looked up once. Without that, many tasks are slow on a phone. */
+let lookup = null;
+function indexed(work) {
+  lookup = { under: {}, at: {} };
+  const put = (box, k, id) => (box[k] = box[k] || []).push(id);
+  all((x, id) => isTask(x)).forEach(([id]) => {
+    const u = parentOf(id),
+      w = placeOf(id);
+    u ? put(lookup.under, u, id) : put(lookup.at, w.p + '|' + w.g + '|' + w.s, id);
+  });
+  try {
+    return work();
+  } finally {
+    lookup = null;
+  }
+}
+const all = f =>
+  Object.entries(tasks)
+    .filter(([id, x]) => f(x, id))
+    .sort(byOrder);
+const isTask = x => !!x && x.k === 't' && !x.x;
+/* The task this one is under, if that one is still there. A task can never be under itself. */
+function parentOf(id) {
+  const u = tasks[id].u;
+  if (!u || !isTask(tasks[u])) return '';
+  for (let a = u, n = 0; a; a = (tasks[a] || {}).u, n++) if (a === id || n > 20) return '';
+  return u;
+}
+const rootOf = id => {
+  for (let u; (u = parentOf(id));) id = u;
+  return id;
+};
+const levelOf = id => above(id).length;
+/* Where a task is: its page, group and sub-group. A group that is gone leaves its tasks in Not sorted. */
+function placeOf(id) {
+  const x = tasks[rootOf(id)],
+    g = (tasks[x.g] || {}).k === 'g' ? x.g : '',
+    s = g && (tasks[x.s] || {}).k === 's' && tasks[x.s].g === g ? x.s : '';
+  return { p: g ? tasks[g].p : x.p || 't', g, s };
+}
+const groupsOf = p => all(x => x.k === 'g' && x.p === p).map(([id]) => id);
+const subsOf = g => all(x => x.k === 's' && x.g === g).map(([id]) => id);
+/* The tasks directly under a task. Open ones come first. */
+const openFirst = L => [...L.filter(id => !tasks[id].d), ...L.filter(id => tasks[id].d)];
+const under = id =>
+  openFirst(
+    lookup ? lookup.under[id] || [] : all((x, i) => isTask(x) && x.u === id && parentOf(i) === id).map(([i]) => i),
+  );
+/* The tasks that start in a group, a sub-group or Not sorted. */
+const inPlace = (p, g, s) =>
+  openFirst(
+    lookup
+      ? lookup.at[p + '|' + g + '|' + s] || []
+      : all((x, i) => {
+          if (!isTask(x) || parentOf(i)) return false;
+          const w = placeOf(i);
+          return w.p === p && w.g === g && w.s === s;
+        }).map(([i]) => i),
+  );
+const family = id => [id, ...under(id).flatMap(family)];
+const heightOf = id => Math.max(0, ...under(id).map(x => 1 + heightOf(x)));
+const siblings = id => {
+  const u = parentOf(id),
+    w = placeOf(id);
+  return u ? under(u) : inPlace(w.p, w.g, w.s);
+};
+
+/* ---- Changes, all made inside change() ---- */
+/* Gives a thing its place in a list of others. When there is no room between two, the whole list is numbered again. */
+function putAt(id, L, at) {
+  L = L.filter(x => x !== id);
+  at = Math.max(0, Math.min(at, L.length));
+  const o = i => tasks[L[i]].o || 0,
+    a = at ? o(at - 1) : L.length ? o(0) - 2 : 0,
+    z = at < L.length ? o(at) : a + 2,
+    m = (a + z) / 2;
+  if (a < m && m < z) return (tasks[id].o = m);
+  L.splice(at, 0, id);
+  L.forEach((x, i) => (tasks[x].o = i + 1));
+}
+const openIn = L => L.filter(x => !tasks[x].d);
+/* Puts a task, with everything under it, somewhere else: under another task, or straight in a group. */
+function moveTask(id, to, at) {
+  const x = tasks[id];
+  if (to.u) x.u = to.u;
+  else delete x.u;
+  const w = to.u ? placeOf(to.u) : to;
+  family(id).forEach(i => Object.assign(tasks[i], { p: w.p, g: w.g, s: w.s }));
+  const L = openIn(to.u ? under(to.u) : inPlace(w.p, w.g, w.s)).filter(i => i !== id);
+  putAt(id, L, at ?? L.length);
+}
+function addTask(words, to, first) {
+  const id = newId();
+  tasks[id] = { k: 't', t: words, p: 't', g: '', s: '', o: 0 };
+  moveTask(id, to, first ? 0 : undefined);
+  return id;
+}
+const tickTask = (id, on) => {
+  if (on) tasks[id].d = Date.now();
+  else delete tasks[id].d;
+};
+/* Takes tasks off the page. They are kept for 30 days under Cleared tasks. */
+function clearTasks(ids) {
+  const now = Date.now();
+  ids.flatMap(family).forEach(id => (tasks[id].x = now));
+}
+/* A finished task whose sub-tasks are all finished too can be cleared. */
+const clearable = p =>
+  all(isTask)
+    .map(([id]) => id)
+    .filter(id => placeOf(id).p === p && !parentOf(id))
+    .flatMap(function done(id) {
+      return family(id).every(i => tasks[i].d) ? [id] : under(id).flatMap(done);
+    });
+/* Cleared tasks, without the ones that went with the task above them. */
+const cleared = p =>
+  Object.entries(tasks)
+    .filter(([, x]) => x.k === 't' && x.x && (x.p || 't') === p && !((tasks[x.u] || {}).x === x.x))
+    .sort((a, b) => b[1].x - a[1].x)
+    .map(([id]) => id);
+/* A finished task comes back open, because it is brought back when it is not done after all. */
+function bringBack(id) {
+  const at = tasks[id].x,
+    back = i => {
+      delete tasks[i].x;
+      Object.keys(tasks).forEach(k => {
+        if (tasks[k].u === i && tasks[k].x === at) back(k);
+      });
+    };
+  back(id);
+  delete tasks[id].d;
+}
+/* The tasks above this one, the nearest first. */
+const above = id => {
+  const L = [];
+  for (let u = id; (u = parentOf(u));) L.push(u);
+  return L;
+};
+/* Tasks chosen together with a task above them move with that one. */
+const topmost = ids => ids.filter(id => isTask(tasks[id]) && !above(id).some(a => ids.includes(a)));
+
+/* ---- Dates ---- */
+const today0 = () => iso(new Date());
+function dueWords(d) {
+  const t = new Date(),
+    x = new Date(d + 'T12:00'),
+    n = Math.round((x - new Date(today0() + 'T12:00')) / 864e5);
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  return M(x, {
+    ...(n > 1 && n < 7 && { weekday: 'short' }),
+    month: 'short',
+    day: 'numeric',
+    ...(x.getFullYear() !== t.getFullYear() && Math.abs(n) > 180 && { year: 'numeric' }),
+  });
+}
+const daysSince = d => Math.max(0, Math.round((new Date(today0() + 'T12:00') - new Date(d + 'T12:00')) / 864e5));
+
+/* The pages To Do and Brain Dump: groups, tasks, filters and adding. */
+
+const icon = n => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+    u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  s.setAttribute('aria-hidden', 'true');
+  u.setAttribute('href', '#i-' + n);
+  s.append(u);
+  return s;
+};
+const button = (c, name, fill) => {
+  const b = el('button', c);
+  b.type = 'button';
+  b.setAttribute('aria-label', name);
+  b.title = name;
+  if (fill) b.append(fill);
+  return b;
+};
+/* What is folded on this device. Only ids are kept, never words. */
+const FOLDS = 'household-calendar-folded';
+let folded = new Set();
+try {
+  folded = new Set(JSON.parse(localStorage.getItem(FOLDS) || '[]'));
+} catch (e) {}
+function fold(id, on) {
+  on ? folded.add(id) : folded.delete(id);
+  /* Groups that are gone are forgotten. The two Not sorted lists have the names of their pages. */
+  if (tasksReady) folded = new Set([...folded].filter(i => i.length === 1 || tasks[i]));
+  try {
+    localStorage.setItem(FOLDS, JSON.stringify([...folded]));
+  } catch (e) {}
+}
+const FILTERS = {
+  All: () => true,
+  'Today and late': x => !!x.due && x.due <= today0(),
+  Flagged: x => !!x.f,
+  Important: x => x.m === 'U' || x.m === 'I',
+  Waiting: x => !!x.w,
+};
+let filter = 'All',
+  adding = null;
+const finding = () => $('find-text').value.trim().toLowerCase();
+/* True while only some of the tasks are on show. */
+const some = () => filter !== 'All' || !!finding();
+/* A search also finds finished tasks and words in notes. The filters show open tasks only. */
+function shown(id) {
+  const x = tasks[id],
+    q = finding();
+  if (filter !== 'All' && (x.d || !FILTERS[filter](x))) return false;
+  return (
+    !q || [x.t || '', x.w || '', ...Object.values(x.notes || {}).map(n => n[1])].some(t => t.toLowerCase().includes(q))
+  );
+}
+const plural = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+
+/* ---- One task ---- */
+function tags(id) {
+  const x = tasks[id],
+    L = [],
+    tag = (c, t) => L.push(el('span', c, t)),
+    kids = under(id);
+  if (!x.d && x.due)
+    if (x.due < today0()) tag('late', dueWords(x.due));
+    else tag(x.due === today0() ? 'today' : '', dueWords(x.due));
+  if (!x.d && x.m) tag('imp-' + x.m, IMPORTANCE[x.m]);
+  if (!x.d && x.w) {
+    const n = x.ws ? daysSince(x.ws) : 0;
+    tag('wait', 'Waiting on ' + x.w + (n ? ', ' + plural(n, 'day', 'days') : ''));
+  }
+  const n = Object.keys(x.notes || {}).length;
+  if (n) tag('', plural(n, 'note', 'notes'));
+  if (kids.length) tag('', kids.filter(k => tasks[k].d).length + ' of ' + kids.length + ' done');
+  return L;
+}
+function taskRow(id, level) {
+  const x = tasks[id],
+    r = el('div', 'tk' + (x.d ? ' done' : x.m === 'U' ? ' urgent' : '')),
+    tick = el('label', 'tk-tick'),
+    c = el('input'),
+    o = el('button', 'tk-open'),
+    f = button('ico flag', (x.f ? 'Remove the flag from ' : 'Flag ') + x.t, icon(x.f ? 'flag-fill' : 'flag')),
+    g = tags(id);
+  r.dataset.task = id;
+  r.style.setProperty('--l', level);
+  c.type = 'checkbox';
+  c.checked = !!x.d;
+  c.dataset.part = 'tick';
+  c.setAttribute('aria-label', 'Done: ' + x.t);
+  c.onchange = () => change(() => tickTask(id, c.checked), c.checked ? 'Done: ' + brief1(x.t) : '');
+  tick.append(c);
+  o.type = 'button';
+  o.dataset.part = 'open';
+  o.append(el('span', 'tk-name', x.t));
+  const u = some() && parentOf(id);
+  if (u) g.unshift(el('span', '', 'Under ' + brief1(tasks[u].t)));
+  if (g.length) {
+    const t = el('span', 'tk-tags');
+    t.append(...g);
+    o.append(t);
+  }
+  if (picked.size) {
+    r.classList.toggle('picked', picked.has(id));
+    o.setAttribute('aria-pressed', picked.has(id));
+  }
+  o.onclick = () => (picked.size ? pickTask(id) : openTask(id));
+  f.dataset.part = 'flag';
+  f.setAttribute('aria-pressed', !!x.f);
+  f.onclick = () =>
+    change(() => {
+      if (x.f) delete tasks[id].f;
+      else tasks[id].f = true;
+    });
+  /* The handle stands at the left, so that there is room to drag it to the right, a level deeper. */
+  r.append(picked.size === 1 && picked.has(id) && !some() && !x.d ? handle(id) : tick, o, f);
+  return r;
+}
+const brief1 = t => (t.length > 40 ? t.slice(0, 38).trimEnd() + '\u2026' : t);
+function taskRows(ids, level = 0) {
+  if (some())
+    return ids
+      .flatMap(family)
+      .filter(shown)
+      .map(id => taskRow(id, 0));
+  return ids.flatMap(id => [taskRow(id, level), ...taskRows(under(id), Math.min(level + 1, DEEPEST))]);
+}
+
+/* ---- Groups ---- */
+/* The bar of a group or a sub-group. key says what folds: its id, or the page's letter for Not sorted. */
+function band(c, key, name, ids, to) {
+  const h = el('div', c),
+    b = el('button', 'fold'),
+    open = !folded.has(key) || some(),
+    every = ids.flatMap(family).filter(id => !tasks[id].d),
+    late = every.filter(id => tasks[id].due && tasks[id].due < today0()).length;
+  b.type = 'button';
+  b.dataset.part = 'fold';
+  b.setAttribute('aria-expanded', open);
+  b.append(
+    el('i'),
+    el('span', 'nm', name),
+    el(
+      'span',
+      'n',
+      (some() ? ids.flatMap(family).filter(shown).length + ' of ' : '') + every.length + (some() ? '' : ' open'),
+    ),
+  );
+  if (late) b.append(el('span', 'late', late + ' late'));
+  b.onclick = () => {
+    if (some()) return;
+    fold(key, open);
+    drawTasks();
+  };
+  h.dataset.head = key;
+  h.append(b);
+  if (tasks[key]) {
+    const m = button('ico', 'Change ' + name, icon('more-vert'));
+    m.dataset.part = 'more';
+    m.onclick = () => openGroup(key);
+    h.append(m);
+  }
+  const a = button('ico', 'Add a task to ' + name, icon('add'));
+  a.dataset.part = 'add';
+  a.onclick = () => {
+    fold(key, false);
+    if (to.s) fold(to.g, false);
+    startAdding(to);
+  };
+  h.append(a);
+  return [h, open];
+}
+/* The line for typing new tasks. It is one lasting form, so what is typed in it survives a redraw. */
+const addForm = el('form', 'tk-new'),
+  addText = el('input'),
+  addClose = button('ico', 'Close', icon('close'));
+addText.type = 'text';
+addText.maxLength = 500;
+addText.autocomplete = 'off';
+addText.enterKeyHint = 'done';
+addText.placeholder = 'New task';
+addForm.append(addText, el('button', '', 'Add'), addClose);
+addForm.onsubmit = e => {
+  e.preventDefault();
+  const t = addText.value.trim();
+  if (!t) return stopAdding();
+  addText.value = '';
+  change(() => addTask(t, adding));
+  addText.focus({ preventScroll: true });
+  addForm.scrollIntoView({ block: 'center' });
+};
+const stopAdding = () => {
+  const key = adding && (adding.s || adding.g || adding.p);
+  adding = null;
+  addText.value = '';
+  drawTasks();
+  const b = key && document.querySelector('[data-head="' + key + '"] [data-part="add"]');
+  if (b) b.focus();
+};
+addClose.onclick = stopAdding;
+addText.onkeydown = e => {
+  if (e.key !== 'Escape') return;
+  e.stopPropagation();
+  stopAdding();
+};
+function startAdding(to) {
+  adding = to;
+  setFilter('All');
+  addText.setAttribute('aria-label', 'New task in ' + placeName(to));
+  drawTasks();
+  addText.focus({ preventScroll: true });
+  addForm.scrollIntoView({ block: 'center' });
+}
+const placeName = w => (w.g ? tasks[w.g].n + (w.s ? ', ' + tasks[w.s].n : '') : UNSORTED);
+/* The tasks of one place, with the line for adding after the open ones. */
+function block(p, g, s) {
+  const ids = inPlace(p, g, s),
+    out = taskRows(ids);
+  if (adding && adding.p === p && adding.g === g && adding.s === s) {
+    const first = ids.find(id => tasks[id].d),
+      at = first ? out.findIndex(r => r.dataset.task === first) : out.length;
+    out.splice(at < 0 ? out.length : at, 0, addForm);
+  }
+  return [ids, out];
+}
+function drawTasks() {
+  if (pageNow === 'cal') return;
+  if (dragging) return void (dragging.later = true);
+  indexed(drawLists);
+}
+function drawLists() {
+  const p = pageNow,
+    B = $('todo-list'),
+    on = document.activeElement,
+    row = on && on.closest('#todo-list [data-task]'),
+    head = on && on.closest('#todo-list [data-head]'),
+    typing = on === addText,
+    order = row ? [...B.querySelectorAll('[data-task]')].indexOf(row) : -1;
+  picked = new Set([...picked].filter(id => isTask(tasks[id]) && placeOf(id).p === p));
+  if (adding && adding.g && (!tasks[adding.g] || (adding.s && !tasks[adding.s]))) adding = null;
+  const out = [];
+  const card = (key, name, colour, to, subs) => {
+    const own = block(p, to.g, ''),
+      parts = subs.map(s => [s, block(p, to.g, s)]),
+      ids = [...own[0], ...parts.flatMap(([, x]) => x[0])],
+      c = el('section', 'grp'),
+      [h, open] = band('band', key, name, ids, to);
+    if (some() && ![own, ...parts.map(x => x[1])].some(x => x[1].length)) return;
+    c.style.setProperty('--c', colour);
+    c.append(h);
+    if (open) {
+      c.append(...own[1]);
+      parts.forEach(([s, [L, R]]) => {
+        if (some() && !R.length) return;
+        const [k, o] = band('sub', s, tasks[s].n, L, { p, g: to.g, s });
+        c.append(k);
+        if (o) c.append(...R);
+      });
+    }
+    out.push(c);
+  };
+  const G = groupsOf(p);
+  if (inPlace(p, '', '').length || (adding && !adding.g) || (p === 't' && !G.length))
+    card(p, UNSORTED, '#42474e', { p, g: '', s: '' }, []);
+  G.forEach(g => card(g, tasks[g].n, tasks[g].c, { p, g, s: '' }, subsOf(g)));
+  const none = some() && !out.length && finding() ? elsewhere() : null;
+  if (none) out.push(...none);
+  else if (p === 't' && !Object.values(tasks).some(x => x.p === 't' && !x.x) && !adding)
+    out.push(el('p', 'none', 'Select + to add a task, or add a group such as House or Errands.'));
+  else if (!out.length)
+    out.push(
+      el('p', 'none', some() ? 'Nothing here.' : 'Type a thought above. It lands here, and can be sorted later.'),
+    );
+  B.replaceChildren(...out);
+  /* The keyboard stays where it was, or on the next task when that one is gone. */
+  if (typing && adding) addText.focus({ preventScroll: true });
+  else if (row || head) {
+    const at = row ? '[data-task="' + row.dataset.task + '"]' : '[data-head="' + head.dataset.head + '"]',
+      R = B.querySelectorAll('[data-task]'),
+      now = B.querySelector(at) || R[Math.min(order, R.length - 1)],
+      x = now && (now.querySelector('[data-part="' + on.dataset.part + '"]') || now.querySelector('button'));
+    if (x) x.focus({ preventScroll: true });
+  }
+  $('undo').disabled = !tasksPast.length;
+  $('redo').disabled = !tasksFuture.length;
+  drawFilters();
+  drawPick();
+  tasksStatus();
+}
+/* A search covers one page. When it finds nothing, the other page may have it. */
+function elsewhere() {
+  const o = pageNow === 't' ? 'b' : 't',
+    n = Object.keys(tasks).filter(id => isTask(tasks[id]) && placeOf(id).p === o && shown(id)).length,
+    b = el('button', 'txt', plural(n, 'match', 'matches') + ' on ' + PAGES[o]);
+  b.type = 'button';
+  b.onclick = async () => {
+    const q = $('find-text').value;
+    await goTo(o);
+    $('find-text').value = q;
+    $('find').hidden = false;
+    $('find-open').setAttribute('aria-expanded', true);
+    drawTasks();
+    $('find-text').focus();
+  };
+  return [el('p', 'none', 'Nothing found on ' + PAGES[pageNow] + '.'), ...(n ? [b] : [])];
+}
+function drawFilters() {
+  const F = $('filters'),
+    open = Object.keys(tasks).filter(id => isTask(tasks[id]) && !tasks[id].d && placeOf(id).p === pageNow);
+  if (!F.children.length)
+    Object.keys(FILTERS).forEach(n => {
+      const b = el('button', '', n);
+      b.type = 'button';
+      b.onclick = () => {
+        setFilter(n);
+        drawTasks();
+      };
+      F.append(b);
+    });
+  Object.keys(FILTERS).forEach((n, i) => {
+    const b = F.children[i],
+      c = n === 'All' ? 0 : open.filter(id => FILTERS[n](tasks[id])).length;
+    b.setAttribute('aria-pressed', n === filter);
+    b.textContent = n + (c ? ' ' + c : '');
+  });
+}
+function setFilter(n) {
+  filter = n;
+  if (n !== 'All') adding = null;
+}
+/* The line at the top. It shows only when something needs attention. */
+function tasksStatus() {
+  const near = JSON.stringify(tasksBase).length > 105000,
+    t = tasksDamaged
+      ? 'The saved tasks cannot be read, so changes are not being saved. Under More, restore an earlier copy.'
+      : tasksRefused
+        ? 'Your last changes cannot be saved. Undo them, or take back everything since the last save.'
+        : tasksFailed
+          ? 'Your last changes are not saved yet. Trying again shortly.'
+          : near
+            ? 'The lists are almost full. Clear finished tasks under More.'
+            : '';
+  if ($('todo-status').textContent !== t) $('todo-status').textContent = t;
+  $('todo-status').hidden = !t;
+  $('todo-back').hidden = !tasksRefused;
+}
+$('todo-back').onclick = takeTasksBack;
+
+/* ---- Brain Dump's box, and searching ---- */
+$('todo-new').onsubmit = e => {
+  e.preventDefault();
+  const t = $('todo-text').value.trim();
+  $('todo-text').focus();
+  if (!t) return;
+  $('todo-text').value = '';
+  setFilter('All');
+  $('find-text').value = '';
+  fold('b', false);
+  change(() => addTask(t, { p: 'b', g: '', s: '' }, true));
+};
+const finder = on => {
+  $('find').hidden = !on;
+  $('find-open').setAttribute('aria-expanded', on);
+  if (!on && $('find-text').value) {
+    $('find-text').value = '';
+    drawTasks();
+  }
+  (on ? $('find-text') : $('find-open')).focus();
+};
+$('find-open').onclick = () => finder($('find').hidden);
+$('find-text').oninput = drawTasks;
+$('find-text').onkeydown = e => {
+  if (e.key !== 'Escape') return;
+  e.stopPropagation();
+  finder(false);
+};
+
+/* ---- The box for a group or a sub-group ---- */
+let groupNow = null,
+  groupMoves = 0;
+/* what is an id, or what to make: {p} for a group, {g} for a sub-group. */
+function openGroup(what) {
+  const x = tasks[what],
+    sub = x ? x.k === 's' : !!what.g;
+  groupNow = what;
+  groupMoves = 0;
+  $('group-heading').textContent = x
+    ? sub
+      ? 'Sub-group'
+      : 'Group'
+    : sub
+      ? 'New sub-group in ' + tasks[what.g].n
+      : 'New group';
+  $('group-name').value = x ? x.n : '';
+  const C = $('group-colours'),
+    used = groupsOf(pageNow).map(g => tasks[g].c),
+    first = (x && x.c) || Object.keys(BANDS).find(c => !used.includes(c)) || Object.keys(BANDS)[0];
+  C.hidden = sub;
+  C.replaceChildren(
+    ...Object.entries(BANDS).map(([c, n]) => {
+      const b = button('dab', n);
+      b.style.setProperty('--c', c);
+      b.dataset.colour = c;
+      b.setAttribute('aria-pressed', c === first);
+      b.onclick = () => [...C.children].forEach(o => o.setAttribute('aria-pressed', o === b));
+      return b;
+    }),
+  );
+  $('group-tools').hidden = !x;
+  $('group-sub').hidden = sub;
+  if (x) {
+    const L = sub ? subsOf(x.g) : groupsOf(x.p);
+    $('group-up').disabled = L[0] === what;
+    $('group-down').disabled = L[L.length - 1] === what;
+  }
+  $('group').showModal();
+  if (!x) $('group-name').focus();
+}
+/* A name typed in the box is kept when one of its other buttons is used. */
+function keepGroup() {
+  const x = tasks[groupNow],
+    n = $('group-name').value.trim(),
+    c = $('group-colours').querySelector('[aria-pressed="true"]').dataset.colour;
+  if (x) {
+    if (n) x.n = n;
+    if (x.k === 'g') x.c = c;
+    return groupNow;
+  }
+  const id = newId(),
+    L = groupNow.g ? subsOf(groupNow.g) : groupsOf(groupNow.p);
+  tasks[id] = groupNow.g ? { k: 's', g: groupNow.g, n, o: 0 } : { k: 'g', p: groupNow.p, n, c, o: 0 };
+  putAt(id, L, L.length);
+  return id;
+}
+$('group').querySelector('form').onsubmit = e => {
+  const n = $('group-name').value.trim();
+  if (!n) return e.preventDefault();
+  const isNew = typeof groupNow !== 'string';
+  if (!isNew && !tasks[groupNow]) return;
+  let id;
+  if (!change(() => (id = keepGroup()), isNew ? '"' + n + '" added' : 'Group changed')) return;
+  const b = document.querySelector('[data-head="' + id + '"] [data-part="add"]');
+  if (b) setTimeout(() => b.focus());
+};
+/* Cancel, or Escape, also takes back the moves made in this box. */
+const dropMoves = () => {
+  if (!groupMoves) return;
+  for (; groupMoves; groupMoves--) {
+    const x = tasksPast.pop();
+    if (x) tasks = tasksApply(tasks, x.back);
+  }
+  storeTasks();
+  drawTasks();
+};
+$('group').addEventListener('cancel', dropMoves);
+$('group-cancel').onclick = () => {
+  dropMoves();
+  $('group').close();
+};
+['up', 'down'].forEach(
+  w =>
+    ($('group-' + w).onclick = () => {
+      const x = tasks[groupNow];
+      if (!x) return $('group').close();
+      const moved = change(() => {
+        const L = x.k === 's' ? subsOf(x.g) : groupsOf(x.p);
+        putAt(groupNow, L, L.indexOf(groupNow) + (w === 'up' ? -1 : 1));
+      });
+      if (moved) groupMoves++;
+      const L = x.k === 's' ? subsOf(x.g) : groupsOf(x.p);
+      $('group-up').disabled = L[0] === groupNow;
+      $('group-down').disabled = L[L.length - 1] === groupNow;
+      if ($('group-' + w).disabled) $(w === 'up' ? 'group-down' : 'group-up').focus();
+    }),
+);
+$('group-sub').onclick = () => {
+  const g = groupNow;
+  $('group').close();
+  if (!tasks[g]) return;
+  change(() => keepGroup());
+  fold(g, false);
+  openGroup({ g });
+};
+$('group-delete').onclick = () => {
+  const id = groupNow,
+    x = tasks[id];
+  $('group').close();
+  if (!x) return;
+  const sub = x.k === 's',
+    ids = sub
+      ? inPlace(tasks[x.g].p, x.g, id)
+      : [...inPlace(x.p, id, ''), ...subsOf(id).flatMap(s => inPlace(x.p, id, s))],
+    n = ids.flatMap(family).length,
+    go = () =>
+      change(
+        () => {
+          if (sub) ids.forEach(t => moveTask(t, { p: tasks[x.g].p, g: x.g, s: '' }));
+          else {
+            clearTasks(ids);
+            subsOf(id).forEach(s => delete tasks[s]);
+          }
+          delete tasks[id];
+        },
+        '"' +
+          x.n +
+          '" deleted' +
+          (sub && n ? '. ' + (n === 1 ? 'Its task is' : 'Its ' + n + ' tasks are') + ' in ' + tasks[x.g].n : ''),
+      );
+  if (sub || !n) return go();
+  sure(
+    'Delete "' + brief1(x.n) + '"?',
+    (n === 1 ? 'Its task goes' : 'Its ' + n + ' tasks go') + ' to Cleared tasks, where they stay for 30 days.',
+    'Delete',
+    go,
+  );
+};
+$('group-add').onclick = () => openGroup({ p: pageNow });
+
+/* ---- The menu More ---- */
+const moreMenu = on => {
+  const m = $('more-menu');
+  if (on) {
+    const done = clearable(pageNow),
+      going = new Set(done.flatMap(family)),
+      stay = Object.keys(tasks).filter(
+        id =>
+          isTask(tasks[id]) &&
+          tasks[id].d &&
+          placeOf(id).p === pageNow &&
+          !going.has(id) &&
+          family(id).some(i => !tasks[i].d),
+      ).length,
+      ids = [pageNow, ...groupsOf(pageNow), ...groupsOf(pageNow).flatMap(subsOf)],
+      item = (t, run, off) => {
+        const b = el('button', '', t);
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.disabled = !!off;
+        b.onclick = () => {
+          moreMenu(false);
+          $('more').focus();
+          run();
+        };
+        m.append(b);
+      };
+    m.textContent = '';
+    item(
+      'Clear finished tasks' + (done.length ? ' (' + done.flatMap(family).length + ')' : ''),
+      () =>
+        change(
+          () => clearTasks(done),
+          plural(done.flatMap(family).length, 'task', 'tasks') +
+            ' cleared' +
+            (stay ? '. ' + stay + (stay === 1 ? ' stays: it has' : ' stay: they have') + ' open sub-tasks' : ''),
+        ),
+      !done.length,
+    );
+    item('Cleared tasks\u2026', showCleared);
+    item('Fold all groups', () => {
+      ids.forEach(i => fold(i, true));
+      drawTasks();
+    });
+    item('Open all groups', () => {
+      ids.forEach(i => fold(i, false));
+      drawTasks();
+    });
+    item('Restore an earlier copy\u2026', () => showCopies('tasks'));
+    item('Check for changes', () => refreshTasks(true));
+    const q = $('more').getBoundingClientRect();
+    m.style.top = q.bottom + 4 + 'px';
+    m.style.right = Math.max(8, document.documentElement.clientWidth - q.right) + 'px';
+  }
+  m.hidden = !on;
+  $('more').setAttribute('aria-expanded', on);
+  if (on) m.querySelector('button:not(:disabled)').focus();
+};
+$('more').onclick = () => moreMenu($('more-menu').hidden);
+$('more-menu').onkeydown = e => {
+  const B = [...$('more-menu').querySelectorAll('button:not(:disabled)')],
+    d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (d) {
+    e.preventDefault();
+    B[(B.indexOf(document.activeElement) + d + B.length) % B.length].focus();
+  } else if (e.key === 'Escape') {
+    e.stopPropagation();
+    moreMenu(false);
+    $('more').focus();
+  } else if (e.key === 'Tab') moreMenu(false);
+};
+addEventListener('pointerdown', e => {
+  if (!$('more-menu').hidden && !e.target.closest('#more-menu,#more')) moreMenu(false);
+});
+function showCleared() {
+  const B = $('cleared-rows'),
+    L = cleared(pageNow);
+  $('cleared-about').textContent = L.length
+    ? 'Kept for 30 days. A task that comes back is open again, in its group if that is still there.'
+    : 'Nothing here. Tasks you clear or delete on ' + PAGES[pageNow] + ' are kept for 30 days.';
+  B.replaceChildren(
+    ...L.map(id => {
+      const r = el('div', 'row'),
+        t = el('span', '', tasks[id].t),
+        b = el('button', 'txt', 'Put back'),
+        g = tasks[tasks[id].g];
+      t.append(
+        el(
+          'small',
+          '',
+          (tasks[id].d ? 'Finished' : 'Not finished') +
+            (g && g.k === 'g' ? ', from ' + g.n : '') +
+            '. Cleared ' +
+            copyTime(tasks[id].x, true) +
+            '.',
+        ),
+      );
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Put back: ' + tasks[id].t);
+      b.onclick = () => {
+        if (tasks[id]) change(() => bringBack(id), 'Back on the list: ' + brief1(tasks[id].t));
+        showCleared();
+        ($('cleared-rows').querySelector('button') || $('cleared-close')).focus();
+      };
+      r.append(t, b);
+      return r;
+    }),
+  );
+  if (!$('cleared').open) $('cleared').showModal();
+}
+['cleared', 'places'].forEach(i => {
+  $(i + '-close').append(icon('close'));
+  $(i + '-close').onclick = () => $(i).close();
+});
+$('cleared').addEventListener('close', () => $('more').focus());
+
+/* ---- Keeping up to date ---- */
+async function refreshTasks(told) {
+  try {
+    await loadTasks();
+    drawTasks();
+    if (told) snack('Up to date', 'OK', () => {});
+  } catch (e) {
+    if (told) snack('Could not get the latest', 'Try again', () => refreshTasks(true));
+  }
+}
+/* Dates such as Today are drawn again on a new day. */
+let drawnOn = today0();
+const freshTasks = after => {
+  if (document.hidden || pageNow === 'cal' || !tasksReady) return;
+  if (drawnOn !== today0()) {
+    drawnOn = today0();
+    drawTasks();
+  }
+  if (Date.now() - tasksAt > after) refreshTasks();
+};
+setInterval(() => freshTasks(3e5), 6e4);
+document.addEventListener('visibilitychange', () => freshTasks(6e4));
+$('alltasks').onclick = () =>
+  sure(
+    'Delete all tasks and groups?',
+    'This empties To Do and Brain Dump for everyone who uses this page. To go back later, open More on either page and choose Restore an earlier copy.',
+    'Delete all',
+    async () => {
+      clearTimeout(tasksTimer);
+      while (tasksSaving) await new Promise(r => setTimeout(r, 100));
+      tasksSaving = true;
+      tasksTurn++;
+      let ok = true;
+      try {
+        await server('clearTasks');
+      } catch (e) {
+        ok = false;
+      }
+      tasksSaving = false;
+      tasksTurn++;
+      if (ok) freshStart({});
+      snack(ok ? 'All tasks and groups are deleted' : 'Could not delete. Nothing was changed.', 'OK', () => {});
+    },
+  );
+/* Starts again from what the script has, after everything was deleted or an earlier copy came back. */
+function freshStart(items) {
+  tasks = copy(items);
+  tasksBase = copy(items);
+  tasksPast = [];
+  tasksFuture = [];
+  tasksFailed = tasksRefused = tasksDamaged = false;
+  tasksReady = true;
+  tasksAt = Date.now();
+  drawTasks();
+}
+
+/* The box with everything about one task. What is typed is kept when it closes, however it closes. */
+
+let taskNow = '';
+const pickRow = (box, L, now, set) =>
+  $(box).replaceChildren(
+    ...L.map(([v, n]) => {
+      const b = el('button', '', n);
+      b.type = 'button';
+      b.dataset.v = v;
+      b.setAttribute('aria-pressed', v === now);
+      b.onclick = () => {
+        [...$(box).children].forEach(o => o.setAttribute('aria-pressed', o === b));
+        set(v);
+      };
+      return b;
+    }),
+  );
+const pickedIn = box => {
+  const b = $(box).querySelector('[aria-pressed="true"]');
+  return b ? b.dataset.v : '';
+};
+const press = (box, v) => [...$(box).children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+/* Text boxes grow with what is in them. */
+const tall = t => {
+  t.style.height = 'auto';
+  t.style.height = t.scrollHeight + 2 + 'px';
+};
+/* Names used before, the latest first. */
+const waitNames = () => [
+  ...new Map(
+    all(x => x.k === 't' && x.w)
+      .sort((a, b) => (b[1].ws || '').localeCompare(a[1].ws || ''))
+      .map(([, x]) => [low(x.w), x.w]),
+  ).values(),
+];
+let taskFlag = false,
+  taskWas = null;
+const showFlag = () => {
+  $('task-flag').replaceChildren(icon(taskFlag ? 'flag-fill' : 'flag'));
+  $('task-flag').setAttribute('aria-pressed', taskFlag);
+};
+function openTask(id) {
+  const x = tasks[id],
+    w = placeOf(id),
+    u = parentOf(id),
+    t = new Date();
+  if (!isTask(x)) return;
+  taskNow = id;
+  $('task-done').checked = !!x.d;
+  $('task-text').value = x.t;
+  taskFlag = !!x.f;
+  showFlag();
+  $('task-under').hidden = !u;
+  $('task-under').textContent = u
+    ? 'Under "' + brief1(tasks[u].t) + '" in ' + placeName(w) + '. Use Move or indent to change that.'
+    : '';
+  $('task-place').hidden = !!u;
+  const G = $('task-group');
+  G.replaceChildren(...[['', UNSORTED], ...groupsOf(w.p).map(g => [g, tasks[g].n])].map(([v, n]) => new Option(n, v)));
+  G.value = w.g;
+  fillSubs(w.s);
+  pickRow('task-imp', [...Object.entries(IMPORTANCE), ['', 'None']], x.m || '', () => {});
+  const days = [
+    ['', 'None'],
+    [today0(), 'Today'],
+    [iso(add(t, 1)), 'Tomorrow'],
+    [iso(add(t, 6 - t.getDay() || 7)), 'Saturday'],
+  ].filter(([v], i, L) => L.findIndex(d => d[0] === v) === i);
+  pickRow('task-due-picks', days, x.due || '', v => ($('task-due').value = v));
+  $('task-due').value = x.due || '';
+  const N = waitNames().slice(0, 5);
+  pickRow('task-wait-picks', [['', 'No one'], ...N.map(n => [n, n])], x.w || '', v => ($('task-wait').value = v));
+  $('task-wait').value = x.w || '';
+  $('task-note').value = '';
+  $('task-sub-text').value = '';
+  $('task-notes').replaceChildren(
+    ...Object.entries(x.notes || {})
+      .sort((a, b) => a[1][0].localeCompare(b[1][0]))
+      .map(([n, [day, words]]) => noteRow(n, day, words)),
+  );
+  drawSubs();
+  taskWas = JSON.stringify(readDetails());
+  $('task').showModal();
+  document.querySelectorAll('#task textarea').forEach(tall);
+  $('task').scrollTop = 0;
+  $('task-back').focus();
+  /* The phone's Back button closes the box instead of leaving the page. */
+  history.pushState({ box: true }, '');
+  taskEntry = true;
+}
+let taskEntry = false;
+function noteRow(n, day, words) {
+  const r = el('div', 'note1'),
+    a = el('textarea'),
+    l = el('label', 'f'),
+    d = M(new Date(day + 'T12:00'), { month: 'short', day: 'numeric' }),
+    b = button('ico', 'Remove the note of ' + d, icon('close'));
+  a.value = words;
+  a.rows = 1;
+  a.maxLength = 2000;
+  a.dataset.note = n;
+  a.oninput = () => tall(a);
+  l.append(el('span', '', d), a);
+  b.onclick = () => {
+    r.remove();
+    $('task-note').focus();
+  };
+  r.append(l, b);
+  return r;
+}
+$('task-note-add').onclick = () => {
+  const t = $('task-note').value.trim();
+  $('task-note').focus();
+  if (!t) return;
+  $('task-notes').append(noteRow(newId(), today0(), t));
+  $('task-note').value = '';
+  tall($('task-note'));
+  tall($('task-notes').lastChild.querySelector('textarea'));
+};
+function fillSubs(s) {
+  const L = $('task-group').value ? subsOf($('task-group').value) : [];
+  $('task-sub').replaceChildren(...[['', 'None'], ...L.map(i => [i, tasks[i].n])].map(([v, n]) => new Option(n, v)));
+  $('task-sub').value = s || '';
+  $('task-sub-row').hidden = !L.length;
+}
+$('task-group').onchange = () => fillSubs('');
+$('task-due').onchange = () => press('task-due-picks', $('task-due').value);
+$('task-wait').oninput = () => press('task-wait-picks', $('task-wait').value.trim());
+$('task-text').oninput = () => tall($('task-text'));
+$('task-note').oninput = () => tall($('task-note'));
+$('task-text').onkeydown = e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('task').close();
+  }
+};
+$('task-flag').onclick = () => {
+  taskFlag = !taskFlag;
+  showFlag();
+};
+/* What the box says now. */
+const readDetails = () => ({
+  t: $('task-text').value.replace(/\s+/g, ' ').trim(),
+  d: $('task-done').checked,
+  f: taskFlag,
+  g: $('task-group').value,
+  s: $('task-sub').value,
+  m: pickedIn('task-imp'),
+  due: $('task-due').value,
+  w: $('task-wait').value.trim(),
+  note: $('task-note').value.trim(),
+  sub: $('task-sub-text').value.trim(),
+  notes: Object.fromEntries(
+    [...document.querySelectorAll('#task-notes textarea')].map(a => [a.dataset.note, a.value.trim()]),
+  ),
+});
+/* Keeps what was changed in the box, and leaves the rest as it is, in case someone else changed that. */
+function keepDetails() {
+  const id = taskNow;
+  if (!id || !taskWas) return;
+  const v = readDetails(),
+    was = JSON.parse(taskWas);
+  if (flat(v) === flat(was)) return;
+  taskWas = JSON.stringify({ ...v, note: '', sub: '' });
+  $('task-note').value = '';
+  $('task-sub-text').value = '';
+  if (!isTask(tasks[id])) return;
+  change(() => {
+    const x = tasks[id],
+      set = (k, y) => {
+        if (y) x[k] = y;
+        else delete x[k];
+      };
+    if (v.t && v.t !== was.t) x.t = v.t;
+    if (v.d !== was.d) tickTask(id, v.d);
+    ['f', 'm', 'due'].forEach(k => v[k] !== was[k] && set(k, v[k]));
+    if (v.w !== was.w) {
+      set('w', v.w);
+      set('ws', v.w && today0());
+    }
+    for (const n in was.notes)
+      if (x.notes && x.notes[n] && v.notes[n] !== was.notes[n])
+        if (v.notes[n]) x.notes[n] = [x.notes[n][0], v.notes[n]];
+        else delete x.notes[n];
+    for (const n in v.notes) if (!(n in was.notes) && v.notes[n]) x.notes = { ...x.notes, [n]: [today0(), v.notes[n]] };
+    if (v.note) x.notes = { ...x.notes, [newId()]: [today0(), v.note] };
+    if (x.notes && !Object.keys(x.notes).length) delete x.notes;
+    if (v.sub) addTask(v.sub, { u: id });
+    if ((v.g !== was.g || v.s !== was.s) && !parentOf(id) && (!v.g || tasks[v.g]))
+      moveTask(id, { p: placeOf(id).p, g: v.g, s: tasks[v.s] ? v.s : '' });
+  }, 'Task changed');
+}
+$('task').querySelector('form').onsubmit = keepDetails;
+$('task').addEventListener('cancel', keepDetails);
+$('task').addEventListener('close', () => {
+  keepDetails();
+  if (taskEntry) {
+    taskEntry = false;
+    history.back();
+  }
+  taskNow = '';
+  const b = document.querySelector('[data-task="' + backTo + '"] [data-part="open"]') || $('more');
+  b.focus({ preventScroll: true });
+  if (moveNext && isTask(tasks[moveNext])) pickTask(moveNext);
+  moveNext = '';
+});
+let backTo = '',
+  moveNext = '';
+/* Sub-tasks are added and ticked at once. */
+function drawSubs() {
+  backTo = taskNow;
+  $('task-subs-part').hidden = levelOf(taskNow) >= DEEPEST;
+  $('task-subs').replaceChildren(
+    ...under(taskNow).map(id => {
+      const l = el('label', 'chk'),
+        c = el('input');
+      c.type = 'checkbox';
+      c.checked = !!tasks[id].d;
+      c.onchange = () => {
+        change(() => tickTask(id, c.checked));
+        drawSubs();
+        const again = [...$('task-subs').children].find(x => x.dataset.sub === id);
+        if (again) again.firstChild.focus();
+      };
+      l.dataset.sub = id;
+      l.append(c, el('span', tasks[id].d ? 'done' : '', tasks[id].t));
+      return l;
+    }),
+  );
+}
+const addSub = () => {
+  const t = $('task-sub-text').value.trim();
+  $('task-sub-text').focus();
+  if (!t || !isTask(tasks[taskNow])) return;
+  $('task-sub-text').value = '';
+  change(() => addTask(t, { u: taskNow }));
+  drawSubs();
+};
+$('task-sub-add').onclick = addSub;
+$('task-sub-text').onkeydown = e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addSub();
+  }
+};
+$('task-delete').onclick = () => {
+  const id = taskNow,
+    n = isTask(tasks[id]) ? family(id).length : 0;
+  taskWas = null;
+  $('task').close();
+  if (n)
+    change(() => clearTasks([id]), n > 1 ? 'Deleted, with ' + plural(n - 1, 'sub-task', 'sub-tasks') : 'Task deleted');
+};
+$('task-move').onclick = () => {
+  const id = taskNow;
+  moveNext = id;
+  $('task').close();
+};
+
+/* Choosing tasks and moving them: with the buttons, to another place, or by dragging. */
+
+let picked = new Set(),
+  dragging = null;
+function pickTask(id) {
+  picked.has(id) ? picked.delete(id) : picked.add(id);
+  adding = null;
+  $('snack').hidden = true;
+  drawTasks();
+  keepInView(id);
+}
+/* The chosen task stays clear of the panel. */
+const keepInView = id => {
+  const r = picked.has(id) && document.querySelector('[data-task="' + id + '"]');
+  if (r) r.scrollIntoView({ block: 'nearest' });
+};
+const stopPicking = () => {
+  const [id] = picked;
+  picked.clear();
+  drawTasks();
+  const b = document.querySelector('[data-task="' + id + '"] [data-part="open"]');
+  if (b) b.focus({ preventScroll: true });
+};
+$('pick-done').onclick = stopPicking;
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && picked.size && !boxOpen()) stopPicking();
+});
+
+/* ---- One step at a time ---- */
+/* All places of a page, from top to bottom. */
+const placesOf = p => [
+  { p, g: '', s: '' },
+  ...groupsOf(p).flatMap(g => [{ p, g, s: '' }, ...subsOf(g).map(s => ({ p, g, s }))]),
+];
+const samePlace = (a, b) => a.p === b.p && a.g === b.g && a.s === b.s;
+/* What each button would do for one task, or null when it can't. */
+function steps(id) {
+  const x = tasks[id];
+  if (x.d || some()) return {};
+  const L = openIn(siblings(id)),
+    i = L.indexOf(id),
+    u = parentOf(id),
+    w = placeOf(id),
+    W = placesOf(w.p),
+    k = W.findIndex(q => samePlace(q, w)),
+    /* Tasks go up into Not sorted only when it is on show. */
+    up = !u && k > 0 && (k > 1 || inPlace(w.p, '', '').length) ? W[k - 1] : null,
+    down = !u && W[k + 1];
+  return {
+    up: i > 0 ? () => putAt(id, L, i - 1) : up && (() => moveTask(id, up)),
+    down: i < L.length - 1 ? () => putAt(id, L, i + 1) : down && (() => moveTask(id, down, 0)),
+    in: i > 0 && levelOf(id) + heightOf(id) < DEEPEST ? () => moveTask(id, { u: L[i - 1] }) : null,
+    out: u
+      ? () => {
+          const over = parentOf(u);
+          moveTask(id, over ? { u: over } : w, openIn(siblings(u)).indexOf(u) + 1);
+        }
+      : null,
+  };
+}
+const STEPS = ['up', 'down', 'out', 'in'];
+STEPS.forEach(
+  s =>
+    ($('pick-' + s).onclick = () => {
+      const [id] = picked,
+        go = id && steps(id)[s];
+      if (!go) return;
+      change(go);
+      const w = placeOf(id);
+      if (w.g && (folded.has(w.g) || folded.has(w.s))) {
+        fold(w.g, false);
+        fold(w.s, false);
+        drawTasks();
+      }
+      keepInView(id);
+      if ($('pick-' + s).disabled) $('pick-done').focus();
+    }),
+);
+function drawPick() {
+  const n = picked.size;
+  document.body.classList.toggle('picking', !!n);
+  $('pick').hidden = !n;
+  if (!n) return;
+  const t = plural(n, 'task', 'tasks') + ' selected',
+    can = n === 1 ? steps([...picked][0]) : {};
+  if ($('pick-count').textContent !== t) $('pick-count').textContent = t;
+  STEPS.forEach(s => ($('pick-' + s).disabled = !can[s]));
+  $('pick-page').textContent = 'Move to ' + PAGES[pageNow === 't' ? 'b' : 't'];
+  document.documentElement.style.setProperty('--pick', $('pick').offsetHeight + 'px');
+}
+function moveThem(to, name) {
+  /* In the order they have on the page, whatever the order they were chosen in. */
+  const ids = topmost(
+    placesOf(pageNow)
+      .flatMap(w => inPlace(w.p, w.g, w.s).flatMap(family))
+      .filter(id => picked.has(id)),
+  );
+  picked.clear();
+  if (
+    !change(
+      () => ids.forEach(id => moveTask(id, to)),
+      (ids.length === 1 ? 'Moved to ' : ids.length + ' tasks moved to ') + name,
+    )
+  )
+    drawTasks();
+  $('more').focus();
+}
+$('pick-page').onclick = () => {
+  const p = pageNow === 't' ? 'b' : 't';
+  moveThem({ p, g: '', s: '' }, PAGES[p]);
+};
+$('pick-place').onclick = () => {
+  const B = $('places-list');
+  B.textContent = '';
+  [pageNow, pageNow === 't' ? 'b' : 't'].forEach(p => {
+    B.append(el('h3', '', PAGES[p]));
+    placesOf(p).forEach(w => {
+      const b = el('button', w.s ? 'txt in' : 'txt', w.s ? tasks[w.s].n : w.g ? tasks[w.g].n : UNSORTED);
+      b.type = 'button';
+      if (w.s) b.setAttribute('aria-label', placeName(w));
+      b.onclick = () => {
+        $('places').close();
+        if ((!w.g || tasks[w.g]) && (!w.s || tasks[w.s])) moveThem(w, w.g ? placeName(w) : PAGES[p]);
+      };
+      B.append(b);
+    });
+  });
+  $('places').showModal();
+};
+$('pick-delete').onclick = () => {
+  const ids = topmost([...picked]),
+    n = ids.flatMap(family).length;
+  picked.clear();
+  change(() => clearTasks(ids), plural(n, 'task', 'tasks') + ' deleted');
+  $('more').focus();
+};
+
+/* ---- Press and hold, or right-click, to choose a task ---- */
+/* gripped is true from the moment a long press chooses a task until the finger is up. The panel has then opened, perhaps under the finger. */
+let holding = 0,
+  gripped = false,
+  quiet = 0;
+const letGo = () => clearTimeout(holding);
+$('todo-list').addEventListener('pointerdown', e => {
+  const r = e.target.closest('[data-task]');
+  letGo();
+  if (!r || e.button || !e.target.closest('.tk-open')) return;
+  const { clientX: x, clientY: y } = e,
+    off = m => {
+      if (Math.hypot(m.clientX - x, m.clientY - y) > 10) letGo();
+    };
+  addEventListener('pointermove', off);
+  ['pointerup', 'pointercancel'].forEach(n =>
+    addEventListener(
+      n,
+      () => {
+        letGo();
+        if (gripped) quiet = Date.now() + 400;
+        gripped = false;
+        removeEventListener('pointermove', off);
+      },
+      { once: true },
+    ),
+  );
+  holding = setTimeout(() => {
+    gripped = true;
+    pickTask(r.dataset.task);
+    if (navigator.vibrate) navigator.vibrate(20);
+  }, 500);
+});
+addEventListener('scroll', letGo, { passive: true });
+/* A new touch is always meant. */
+addEventListener(
+  'pointerdown',
+  () => {
+    gripped = false;
+    quiet = 0;
+  },
+  true,
+);
+/* A key press is meant too, even when the end of a press was never reported. */
+addEventListener('keydown', () => (gripped = false), true);
+/* The click that ends a long press does nothing, wherever it lands. */
+addEventListener(
+  'click',
+  e => {
+    if (!gripped && Date.now() > quiet) return;
+    e.stopPropagation();
+    e.preventDefault();
+  },
+  true,
+);
+$('todo-list').addEventListener('contextmenu', e => {
+  const r = e.target.closest('[data-task]');
+  if (!r) return;
+  e.preventDefault();
+  letGo();
+  /* On a phone this comes with the long press, which has already chosen the task. */
+  if (gripped) return;
+  if (e.pointerType === 'touch') gripped = true;
+  pickTask(r.dataset.task);
+});
+
+/* ---- Dragging, by the handle of the chosen task ---- */
+const STEP = 28;
+/* Where the task would land for a height on the screen and a level. Gives {to, at, level, y}. */
+function landing(id, y, want) {
+  const mine = new Set(family(id)),
+    R = [...$('todo-list').querySelectorAll('[data-task],[data-head]')].filter(
+      r =>
+        !r.dataset.task ||
+        (!mine.has(r.dataset.task) && !tasks[r.dataset.task].d && !above(r.dataset.task).some(a => tasks[a].d)),
+    ),
+    k = R.filter(r => {
+      const q = r.getBoundingClientRect();
+      return q.top + q.height / 2 < y;
+    }).length,
+    /* Anywhere on a bar means that group. */
+    bar = R.find(r => {
+      const q = r.getBoundingClientRect();
+      return r.dataset.head && q.top <= y && y <= q.bottom;
+    }),
+    over = bar || R[Math.max(0, k - 1)],
+    next = R[Math.max(1, k)],
+    line = over.getBoundingClientRect().bottom;
+  if (over.dataset.head) {
+    const h = over.dataset.head,
+      x = tasks[h];
+    const to = !x
+      ? { p: pageNow, g: '', s: '' }
+      : x.k === 's'
+        ? { p: pageNow, g: x.g, s: h }
+        : { p: pageNow, g: h, s: '' };
+    return { to, at: 0, level: 0, y: line };
+  }
+  const o = over.dataset.task,
+    L = [o, ...above(o)].reverse(),
+    least = next && next.dataset.task ? levelOf(next.dataset.task) : 0,
+    most = Math.min(L.length, DEEPEST - heightOf(id)),
+    level = Math.max(Math.min(least, most), Math.min(want, most)),
+    u = L[level - 1],
+    to = u ? { u } : placeOf(o),
+    rest = openIn(u ? under(u) : inPlace(to.p, to.g, to.s)).filter(i => i !== id);
+  return { to, at: L[level] ? rest.indexOf(L[level]) + 1 : 0, level, y: line };
+}
+function handle(id) {
+  const b = button('ico grab', 'Drag to move. The buttons below do the same.', icon('drag-handle'));
+  b.dataset.part = 'tick';
+  b.onpointerdown = e => {
+    if (e.button || dragging) return;
+    e.preventDefault();
+    const line = el('div', 'drop'),
+      row = b.closest('.tk'),
+      from = levelOf(id),
+      x0 = e.clientX,
+      y0 = e.clientY;
+    let to = null,
+      at = e,
+      loop = 0;
+    dragging = { later: false };
+    const show = () => {
+        if (!to && Math.hypot(at.clientX - x0, at.clientY - y0) < 6) return;
+        to = landing(id, at.clientY, from + Math.round((at.clientX - x0) / STEP));
+        const q = $('todo-list').getBoundingClientRect();
+        if (!line.isConnected) $('todo-list').append(line);
+        row.classList.add('moving');
+        line.style.top = to.y - q.top - 2 + 'px';
+        line.style.left = 24 + to.level * STEP + 'px';
+      },
+      /* Near an edge of the screen the page scrolls along. */
+      roll = () => {
+        const top = $('bar').offsetHeight + 40,
+          low = innerHeight - $('pick').offsetHeight - 40,
+          d = at.clientY < top ? -8 : at.clientY > low ? 8 : 0;
+        if (d) {
+          scrollBy(0, d);
+          show();
+        }
+        loop = requestAnimationFrame(roll);
+      },
+      move = m => {
+        at = m;
+        show();
+      },
+      end = ok => {
+        if (!dragging) return;
+        cancelAnimationFrame(loop);
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', drop);
+        removeEventListener('pointercancel', stop);
+        removeEventListener('keydown', key, true);
+        line.remove();
+        row.classList.remove('moving');
+        const again = dragging.later;
+        dragging = null;
+        /* Someone else may have changed the lists meanwhile. */
+        if (ok && to && isTask(tasks[id]) && (to.to.u ? isTask(tasks[to.to.u]) : !to.to.g || tasks[to.to.g])) {
+          const was = placeOf(id);
+          if (!change(() => moveTask(id, to.to, to.at))) drawTasks();
+          else if (!samePlace(was, placeOf(id))) snack('Moved to ' + placeName(placeOf(id)), 'Undo', undoTasks);
+        } else if (again) drawTasks();
+      },
+      /* The last movement may come only with letting go. */
+      drop = m => {
+        at = m;
+        show();
+        end(true);
+      },
+      stop = () => end(false),
+      key = k => {
+        if (k.key !== 'Escape') return;
+        k.stopPropagation();
+        end(false);
+      };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', drop);
+    addEventListener('pointercancel', stop);
+    addEventListener('keydown', key, true);
+    loop = requestAnimationFrame(roll);
+  };
+  return b;
+}
+
+/* Going between the calendar, To Do and Brain Dump. */
+
+/* ?page=todo and ?page=brain open those pages, so each can have its own icon on a phone. */
+const ADDRESS = { cal: '', t: '?page=todo', b: '?page=brain' };
+const pageAsked = () => {
+  const p = new URLSearchParams(location.search).get('page');
+  return p === 'todo' ? 't' : p === 'brain' ? 'b' : 'cal';
+};
+/* Shows a page that has what it needs. */
+function showPage() {
+  const cal = pageNow === 'cal';
+  document.body.classList.remove('booting', 'stuck');
+  $('wait').hidden = true;
+  document.body.classList.toggle('tasks', !cal);
+  $('todo').hidden = cal;
+  $('wrap').hidden = !cal;
+  $('todo-new').hidden = pageNow !== 'b';
+  $('page-title').textContent = cal ? 'Household Calendar' : PAGES[pageNow];
+  document.querySelectorAll('#nav a').forEach(a => {
+    if (a.dataset.page === pageNow) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px');
+  if (cal) {
+    side();
+    draw();
+  } else {
+    document.title = PAGES[pageNow];
+    drawTasks();
+  }
+}
+/* Goes to a page. Whatever it needs is fetched the first time. */
+async function goTo(p, quiet) {
+  const busy = document.body.classList;
+  if (p === pageNow || (busy.contains('booting') && !busy.contains('stuck'))) return;
+  if (!$('sheet').hidden) sheet(false);
+  moreMenu(false);
+  menu(false);
+  $('snack').hidden = true;
+  picked.clear();
+  /* Words still in the line for a new task wait there. */
+  if (!addText.value.trim()) adding = null;
+  setFilter('All');
+  $('find-text').value = '';
+  $('find').hidden = true;
+  $('find-open').setAttribute('aria-expanded', false);
+  pageNow = p;
+  if (!quiet) history.pushState(null, '', location.pathname + ADDRESS[p]);
+  scrollTo(0, 0);
+  if (p === 'cal' ? !CALS.length : !tasksReady) return boot();
+  showPage();
+  if (p === 'cal' ? Date.now() - fetchedAt > 3e5 : Date.now() - tasksAt > 6e4) p === 'cal' ? refresh() : refreshTasks();
+}
+document.querySelectorAll('#nav a').forEach(
+  a =>
+    (a.onclick = e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      goTo(a.dataset.page);
+    }),
+);
+addEventListener('popstate', () => {
+  if (taskEntry) {
+    taskEntry = false;
+    return $('task').close();
+  }
+  goTo(pageAsked(), true);
+});
 </script></body></html>
